@@ -100,7 +100,7 @@ function Leitura({ s, tema, m, top }) {
   const [ia, setIa] = useState(undefined)
   useEffect(() => {
     let vivo = true
-    pedirIA({ modo: 'explicar', tema, materia: m.nome, resumo: (top?.resumo || '') + ' ' + (m.resumo || ''), conceitos: (m.conceitos || []).slice(0, 8), area: s.sobre.area, gostos: s.sobre.interesses, aprende: resumoAprendizagemIA(s) }, 25000)
+    pedirIA({ modo: 'explicar', tema, materia: m.nome, resumo: (top?.resumo || '') + ' ' + (m.resumo || ''), conceitos: (m.conceitos || []).slice(0, 8), area: s.sobre.area, gostos: s.sobre.interesses, aprende: resumoAprendizagemIA(s) }, 50000)
       .then(j => vivo && setIa(j?.texto ? j : null)).catch(() => vivo && setIa(null))
     return () => { vivo = false }
   }, [tema])

@@ -35,13 +35,13 @@ function perfilIA(s) {
 
 let iaOffAte = 0 // quando o servidor diz que a IA está desligada, não insiste por 5 min
 export const iaDisponivel = () => Date.now() > iaOffAte
-export async function pedirIA(corpo, timeout = 25000) {
+export async function pedirIA(corpo, timeout = 45000) {
   if (!iaDisponivel()) throw new Error('IA desligada')
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeout)
   try {
     const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo), signal: ctl.signal })
     const j = await r.json().catch(() => ({}))
-    if (!r.ok) { if (r.status === 503 || r.status === 404) iaOffAte = Date.now() + 5 * 60e3; throw new Error(j.erro || 'falhou') }
+    if (!r.ok) { if (r.status === 503 || r.status === 404) iaOffAte = Date.now() + 60e3; throw new Error(j.erro || 'falhou') }
     return j
   } finally { clearTimeout(t) }
 }

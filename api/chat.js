@@ -43,14 +43,14 @@ Responda SOMENTE com JSON válido, sem texto fora dele:
 {"resposta":"sua mensagem","fatos":["fato novo e curto sobre a pessoa, se ela contou algo novo"],"gostos":["tópicos curtos de interesse citados, ex: valorant, lofi, futebol"],"humor_detectado":1-5 ou null}`
 }
 
-async function chamar(url, token, model, messages, max) {
+async function chamar(url, token, model, messages, max, formato) {
   const r = await fetch(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages, max_tokens: max, temperature: 0.8 }),
+    body: JSON.stringify({ model, messages, max_tokens: max, temperature: 0.8, ...(formato ? { response_format: formato } : {}) }),
     signal: AbortSignal.timeout(80000),
   })
-  if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}: ${clip(await r.text(), 300)}`)
+  if (!r.ok) { const e = new Error(`${new URL(url).host} ${model} ${r.status}: ${clip(await r.text(), 300)}`); e.status = r.status; throw e }
   const j = await r.json()
   return j.choices?.[0]?.message?.content || ''
 }
@@ -65,24 +65,26 @@ async function chamar(url, token, model, messages, max) {
 const modelos = {}
 async function escolherModelo(base, chave, preferir, padrao) {
   if (modelos[base]) return modelos[base]
+  const l = []
   try {
     const r = await fetch(base + '/models', { headers: { Authorization: `Bearer ${chave}` }, signal: AbortSignal.timeout(6000) })
     const ids = ((await r.json()).data || []).map(m => String(m.id).replace(/^models\//, ''))
-    for (const re of preferir) { const ok = ids.filter(id => re.test(id)).sort().reverse()[0]; if (ok) return (modelos[base] = ok) }
+    for (const re of preferir) ids.filter(id => re.test(id)).sort().reverse().slice(0, 2).forEach(id => { if (!l.includes(id)) l.push(id) })
   } catch (e) { /* usa o padrão */ }
-  return (modelos[base] = padrao)
+  if (!l.length) l.push(...padrao)
+  return (modelos[base] = l.slice(0, 3))
 }
 function provedores(req) {
   const env = process.env, l = []
   const gem = env.GEMINI_API_KEY || (/^AIza/.test(env.AI_API_KEY || '') ? env.AI_API_KEY : '')
-  if (gem) l.push({ nome: 'gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', chave: gem, folga: true,
-    modelo: () => env.GEMINI_MODEL || escolherModelo('https://generativelanguage.googleapis.com/v1beta/openai', gem, [/^gemini-\d+(\.\d+)?-flash$/, /^gemini-flash-latest$/, /^gemini-[\d.]+-flash(?!.*(image|tts|live|audio|embed))/], 'gemini-2.5-flash') })
+  if (gem) l.push({ nome: 'gemini', json: true, base: 'https://generativelanguage.googleapis.com/v1beta/openai', chave: gem, folga: true,
+    modelo: () => env.GEMINI_MODEL ? [env.GEMINI_MODEL] : escolherModelo('https://generativelanguage.googleapis.com/v1beta/openai', gem, [/^gemini-\d+(\.\d+)?-flash$/, /^gemini-flash-latest$/, /^gemini-\d+(\.\d+)?-flash-lite$/], ['gemini-2.5-flash', 'gemini-2.5-flash-lite']) })
   const groq = env.GROQ_API_KEY || (/^gsk_/.test(env.AI_API_KEY || '') ? env.AI_API_KEY : '')
-  if (groq) l.push({ nome: 'groq', base: 'https://api.groq.com/openai/v1', chave: groq,
-    modelo: () => env.GROQ_MODEL || escolherModelo('https://api.groq.com/openai/v1', groq, [/^llama-3\.3-70b-versatile$/, /^openai\/gpt-oss-120b$/, /^meta-llama\/llama-4-maverick/, /^llama.*70b/], 'llama-3.3-70b-versatile') })
-  if (env.AI_API_KEY && env.AI_BASE_URL) l.push({ nome: 'custom', base: env.AI_BASE_URL.replace(/\/$/, ''), chave: env.AI_API_KEY, modelo: () => env.AI_MODEL || 'llama-3.3-70b-versatile' })
+  if (groq) l.push({ nome: 'groq', json: true, base: 'https://api.groq.com/openai/v1', chave: groq,
+    modelo: () => env.GROQ_MODEL ? [env.GROQ_MODEL] : escolherModelo('https://api.groq.com/openai/v1', groq, [/^llama-3\.3-70b-versatile$/, /^openai\/gpt-oss-120b$/, /^meta-llama\/llama-4-maverick/], ['llama-3.3-70b-versatile']) })
+  if (env.AI_API_KEY && env.AI_BASE_URL) l.push({ nome: 'custom', base: env.AI_BASE_URL.replace(/\/$/, ''), chave: env.AI_API_KEY, modelo: () => [env.AI_MODEL || 'llama-3.3-70b-versatile'] })
   const token = req.headers['x-vercel-oidc-token'] || env.VERCEL_OIDC_TOKEN || env.AI_GATEWAY_API_KEY
-  if (token) l.push({ nome: 'vercel', url: GW, chave: token, modelo: () => MODEL })
+  if (token) l.push({ nome: 'vercel', url: GW, chave: token, modelo: () => [MODEL] })
   return l
 }
 const temImagem = messages => messages.some(m => Array.isArray(m.content))
@@ -91,15 +93,37 @@ async function gateway(req, messages, max = 500) {
   for (const p of provedores(req)) {
     // a Groq gratuita não lê imagens: manda só o texto
     const msgs = p.nome === 'groq' && temImagem(messages) ? messages.map(m => Array.isArray(m.content) ? { ...m, content: m.content.filter(c => c.type === 'text').map(c => c.text).join('\n') } : m) : messages
-    try { return await chamar(p.url || p.base + '/chat/completions', p.chave, await p.modelo(), msgs, p.folga ? max * 3 + 1024 : max) } // Gemini "pensa" antes de responder: precisa de folga
-    catch (e) { erros.push(e.message) }
+    const url = p.url || p.base + '/chat/completions', tokens = p.folga ? Math.max(8192, max * 4 + 2048) : max // Gemini "pensa" antes de responder: precisa de folga
+    for (const modelo of await p.modelo()) {
+      try { return await chamar(url, p.chave, modelo, msgs, tokens, p.json ? { type: 'json_object' } : null) }
+      catch (e) {
+        erros.push(e.message)
+        // modo JSON recusado: tenta de novo sem ele (o app conserta o texto)
+        if (e.status === 400 && /json/i.test(e.message)) { try { return await chamar(url, p.chave, modelo, msgs, tokens, null) } catch (e2) { erros.push(e2.message) } }
+        if (![429, 500, 502, 503, 504, 404].includes(e.status)) break // outros erros: não adianta trocar de modelo
+      }
+    }
   }
   throw new Error(erros.join(' | ') || 'nenhuma IA configurada')
 }
+/* pede JSON; se vier quebrado, tenta mais uma vez */
+async function pedirJSON(req, messages, max) {
+  const j = json(await gateway(req, messages, max))
+  return j || json(await gateway(req, messages, max))
+}
+let ultimaBruta = ''
 function json(txt) {
-  const m = String(txt).match(/\{[\s\S]*\}/)
-  if (!m) return null
-  try { return JSON.parse(m[0]) } catch (e) { return null }
+  ultimaBruta = String(txt)
+  const t = ultimaBruta.replace(/```(?:json)?/gi, '').trim()
+  const m = t.match(/\{[\s\S]*\}/)
+  if (m) { try { return JSON.parse(m[0]) } catch (e) { /* tenta consertar abaixo */ } }
+  // resposta cortada no meio: fecha aspas, listas e chaves que ficaram abertas
+  const ini = t.indexOf('{'); if (ini < 0) return null
+  let x = t.slice(ini).replace(/,\s*$/, ''), pilha = [], str = false, esc = false
+  for (const ch of x) { if (esc) { esc = false; continue } if (ch === '\\') { esc = true; continue } if (ch === '"') str = !str; else if (!str) { if (ch === '{' || ch === '[') pilha.push(ch === '{' ? '}' : ']'); else if (ch === '}' || ch === ']') pilha.pop() } }
+  if (str) x += '"'
+  x = x.replace(/,\s*$/, '').replace(/:\s*$/, ': null')
+  try { return JSON.parse(x + pilha.reverse().join('')) } catch (e) { return null }
 }
 
 export default async function handler(req, res) {
@@ -117,8 +141,8 @@ export default async function handler(req, res) {
       const sys = `Você escreve micro-aulas para um app de celular, em português do Brasil, para alguém com TDAH que prefere conteúdo curto e visual.
 Responda SOMENTE com JSON: {"titulo":"chamativo, até 60 caracteres","gancho":"1 frase curiosa que prende","texto":"explicação clara em até 90 palavras, com um exemplo concreto","pontos":["3 ideias-chave curtas"],"pergunta":{"q":"pergunta de fixação","opcoes":["a","b","c"],"certa":0},"busca_video":"termos para buscar um vídeo curto sobre isso no YouTube"}`
       const user = `Tema: ${clip(b.topico, 120)}. Área da pessoa: ${clip(b.area, 80) || 'geral'}. Ela gosta de: ${clip((b.gostos || []).join(', '), 200)}. Se fizer sentido, use um exemplo ligado aos gostos dela. Nível: iniciante.`
-      const j = json(await gateway(req, [{ role: 'system', content: sys }, { role: 'user', content: user }], 700))
-      if (!j) throw new Error('resposta inválida')
+      const j = await pedirJSON(req, [{ role: 'system', content: sys }, { role: 'user', content: user }], 700)
+      if (!j) throw new Error('resposta inválida: ' + clip(ultimaBruta, 200))
       return res.status(200).json(j)
     }
     if (b.modo === 'explicar') {
@@ -130,8 +154,8 @@ Do material da pessoa: ${clip(b.resumo, 900)}
 Conceitos do material: ${clip((b.conceitos || []).map(c => c.termo + ': ' + c.def).join(' | '), 1200)}
 Área: ${clip(b.area, 80) || '?'}. Gosta de: ${clip((b.gostos || []).join(', '), 200) || '?'}.
 Como ela aprende melhor (medido pelo app): ${clip(b.aprende, 300) || 'ainda não se sabe'}.`
-      const j = json(await gateway(req, [{ role: 'system', content: sys }, { role: 'user', content: user }], 900))
-      if (!j) throw new Error('resposta inválida')
+      const j = await pedirJSON(req, [{ role: 'system', content: sys }, { role: 'user', content: user }], 900)
+      if (!j) throw new Error('resposta inválida: ' + clip(ultimaBruta, 200))
       return res.status(200).json(j)
     }
     if (b.modo === 'estudo') {
@@ -148,8 +172,8 @@ Regras: 4 a 8 conceitos; 3 a 7 tópicos com 2 a 4 etapas de 5 a 25 min (primeira
       const texto = `Arquivo: ${clip(b.nome, 100)} (${clip(b.tipo, 20) || 'texto'})\nDias até a prova/entrega: ${b.dias || 'não informado'}\nÁrea da pessoa: ${clip(b.area, 80) || '?'}\nComo a pessoa aprende melhor (medido pelo app; adapte as etapas a isso): ${clip(b.aprende, 300) || 'ainda não se sabe'}\nConteúdo:\n${clip(b.texto, 16000) || '(sem texto: veja as imagens)'}`
       const imgs = (Array.isArray(b.imagens) ? b.imagens : []).filter(u => typeof u === 'string' && u.startsWith('data:image/') && u.length < 1_500_000).slice(0, 3)
       const content = imgs.length ? [{ type: 'text', text: texto }, ...imgs.map(url => ({ type: 'image_url', image_url: { url } }))] : texto
-      const j = json(await gateway(req, [{ role: 'system', content: sys }, { role: 'user', content }], 3500))
-      if (!j) throw new Error('resposta inválida')
+      const j = await pedirJSON(req, [{ role: 'system', content: sys }, { role: 'user', content }], 3500)
+      if (!j) throw new Error('resposta inválida: ' + clip(ultimaBruta, 200))
       return res.status(200).json(j)
     }
     return res.status(400).json({ erro: 'modo desconhecido' })
