@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { update, log, toast, openSheet, dayKey, setTab } from '../store.js'
 import Icon from '../icons.jsx'
+import { previsaoVontade } from '../descobertas.js'
 
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 const dk = t => dayKey(new Date(t))
@@ -148,6 +149,7 @@ export function CigCard({ s }) {
           {varPct === null ? 'Média da semana: ' + f1(mS) + '/dia' : varPct <= 0 ? `${Math.abs(varPct)}% a menos que a semana passada` : `${varPct}% a mais que a semana passada`}
           {desde !== null && ` · último há ${desde < 60 ? desde + ' min' : Math.floor(desde / 60) + ' h'}`}
         </div>
+        {(() => { const p = previsaoVontade(s); return p.pico != null && p.total >= 10 && <div className="small" style={{ marginTop: 4, opacity: .92 }}>A vontade costuma bater por volta das {p.pico}h{p.depoisDe ? `, uns ${p.depoisDe} min depois do último` : ''}</div> })()}
       </div>
       <button className="cc-plus" onClick={mais} aria-label="Fumei um agora"><Icon n="plus" s={30} w={2.4} /></button>
     </div>

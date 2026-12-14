@@ -94,6 +94,7 @@ export const DEF = () => ({
   feed: { day: dayKey(), vistos: 0, seg: 0, dose: 0.45, salvos: [], estudados: 0, cache: {}, vids: [], quizFeitos: [], acertos: 0 },
   desejos: [],
   moodle: null,
+  climaDias: {},
   humorHoje: null,
   taste: newTaste(),
 })

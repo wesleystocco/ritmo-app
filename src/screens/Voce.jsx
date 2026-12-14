@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { DESAFIOS, CATS, update, openSheet, toast, level } from '../store.js'
 import { THEMES } from '../themes.js'
-import { insights, STYLE_NOME, paramCount } from '../brain.js'
+import { insights, STYLE_NOME, paramCount, metricas } from '../brain.js'
+import { descobertas } from '../descobertas.js'
+import { mundo } from '../mundo.js'
 import { baseCtx } from '../engine.js'
 import { permState, askPermission, tick } from '../notify.js'
 import Icon from '../icons.jsx'
@@ -35,6 +37,8 @@ export default function Voce({ s }) {
   const P = (k, v) => update(d => { d.prefs[k] = v })
   const conf = Math.round(ins.confianca * 100)
   const { conta } = useConta()
+  const desc = descobertas(s), mA = metricas(s.brain.hist), mG = metricas(s.taste.hist), mu = mundo()
+  const pct = x => Math.round(x * 100) + '%'
   return (
     <>
       <span className="eyebrow">Você</span>
@@ -72,10 +76,21 @@ export default function Voce({ s }) {
       <p className="small muted" style={{ margin: '4px 0 0' }}>Uma rede neural que roda só no seu aparelho e aprende com o que você começa, adia ou ignora. Ninguém mais vê esses dados.</p>
       <div className="card mt-s">
         <NeuralArt L={s.brain.L} />
-        <div className="small muted" style={{ marginTop: 4 }}>27 sinais → 64 → 32 neurônios → chance de começar · {ins.params.toLocaleString('pt-BR')} pesos. Somando a rede de gostos, são {(ins.params + paramCount(s.taste.L)).toLocaleString('pt-BR')} pesos treinados só no seu celular</div>
+        <div className="small muted" style={{ marginTop: 4 }}>40 sinais → 64 → 32 neurônios → chance de começar · {ins.params.toLocaleString('pt-BR')} pesos. Somando a rede de gostos, são {(ins.params + paramCount(s.taste.L)).toLocaleString('pt-BR')} pesos treinados só no seu celular</div>
         <div className="row between small" style={{ marginTop: 6 }}><span className="muted">{ins.n} interações aprendidas</span><b>{conf}% de você, {100 - conf}% palpite inicial</b></div>
         <div className="bar" style={{ marginTop: 6 }}><i style={{ width: conf + '%', background: 'var(--acc)' }} /></div>
         {ins.n < 10 && <p className="small muted" style={{ margin: '10px 0 0' }}>Ainda estou te conhecendo. Cada "Começar", "Adiar" ou "Hoje não" me ensina algo.</p>}
+        <div className="acerto mt-s">
+          <div><span className="small muted">Acerto ao prever se você vai começar</span><b>{mA.pronto ? pct(mA.acerto) : '...'}</b>{mA.pronto && <span className="small muted">últimas 30: {pct(mA.recente)}</span>}</div>
+          <div><span className="small muted">Acerto ao prever o que você curte no Feed</span><b>{mG.pronto ? pct(mG.acerto) : '...'}</b>{mG.pronto && <span className="small muted">últimos 30: {pct(mG.recente)}</span>}</div>
+        </div>
+        <p className="small muted" style={{ margin: '8px 0 0' }}>{mA.pronto ? `Cada previsão é anotada antes de a rede ver o que você fez. ${mA.ganho > 0.02 ? `Ela erra ${pct(mA.ganho)} menos do que um chute pela média.` : 'Ainda está ficando melhor que um chute pela média.'}` : 'O acerto aparece depois de umas 8 previsões conferidas.'}</p>
+        {mu && <p className="small muted" style={{ margin: '6px 0 0' }}>Lá fora agora: {mu.desc}{mu.temp != null && `, ${Math.round(mu.temp)}°C`}{mu.cidade && ` em ${mu.cidade}`}{mu.feriado && ` · feriado: ${mu.feriado}`}. A rede leva o clima e a luz do dia em conta.</p>}
+      </div>
+      <div className="card mt-s">
+        <h3>O que descobri sobre você</h3>
+        {desc.length ? desc.map((d, i) => <div key={i} className="desc"><Icon n={d.ic} s={18} /><p>{d.texto}</p></div>)
+          : <p className="small muted" style={{ margin: '6px 0 0' }}>Ainda não tenho dados suficientes para afirmar nada com segurança. Conforme você usa (humor, cigarros, missões, Feed), os padrões aparecem aqui.</p>}
       </div>
       <div className="card mt-s">
         <h3>Tom que mais funciona com você</h3>
@@ -94,7 +109,7 @@ export default function Voce({ s }) {
 
       <div className="card mt-s">
         <h3>Rede de gostos (Feed)</h3>
-        <p className="small muted" style={{ margin: '4px 0 8px' }}>164 sinais → 64 → 32 neurônios ({paramCount(s.taste.L).toLocaleString('pt-BR')} pesos). Ela aprende o que te prende no Feed: quanto tempo você fica em cada card, o que curte e o que pula. Ela também decide quando colocar conteúdo de estudo.</p>
+        <p className="small muted" style={{ margin: '4px 0 8px' }}>170 sinais → 64 → 32 neurônios ({paramCount(s.taste.L).toLocaleString('pt-BR')} pesos). Ela aprende o que te prende no Feed: quanto tempo você fica em cada card, o que curte e o que pula, e também o canal, a duração e a popularidade de cada vídeo. Ela também decide quando colocar conteúdo de estudo.</p>
         <div className="row between small"><span className="muted">{s.taste.n} sinais aprendidos</span><b>{Math.round(s.feed.dose * 100)}% de estudo no feed</b></div>
         <div className="bar" style={{ marginTop: 6 }}><i style={{ width: s.feed.dose / 0.6 * 100 + '%', background: 'var(--plum)' }} /></div>
         <div className="chips mt-s">{Object.entries(s.taste.topicos).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([t, v]) => <button key={t} className={v > 0 ? 'on' : ''}>{t}</button>)}</div>

@@ -21,6 +21,7 @@ import './install.js'
 import Progresso from './components/Progresso.jsx'
 import { StatusConta } from './components/Conta.jsx'
 import { iniciarSync, useConta } from './sync.js'
+import { iniciarMundo } from './mundo.js'
 
 const TABS = [['hoje', 'Hoje', 'sun'], ['feed', 'Feed', 'feed'], ['amigo', 'Amigo', 'chat'], ['lista', 'Lista', 'list'], ['foco', 'Foco', 'target'], ['voce', 'Você', 'user']]
 const SUB = { rotinas: 'Rotinas', jornada: 'Jornada', estudos: 'Estudos', cigarros: 'Cigarros', sons: 'Sons' }
@@ -56,6 +57,7 @@ export default function App() {
     if (!s.perfil.onboarded) openSheet('onboarding')
     registerSW()
     iniciarSync()
+    iniciarMundo()
     // botões tocados na notificação do sistema chegam aqui
     const act = (acao, id) => {
       if (acao === 'comecar' && id) startMission(id, { canal: 'notif' })

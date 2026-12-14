@@ -495,3 +495,14 @@ h1{font-size:31px}
 .gostos>div+div{border-top:1px solid var(--line)}
 .gostos span{display:inline-flex;align-items:center;gap:6px}
 .gostos b{font-weight:600;overflow-wrap:anywhere}
+
+/* v6: descobertas e acerto da rede */
+.acerto{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acerto>div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.acerto b{font-size:22px;line-height:1.1;font-family:var(--display)}
+.desc{display:flex;gap:10px;align-items:flex-start;margin-top:10px}
+.desc svg{flex:none;margin-top:2px;color:var(--acc)}
+.desc p{margin:0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.desc.sm p{font-size:12.5px;line-height:1.4}
+.desc.sm{margin-top:8px}
+.prog-click{cursor:pointer}

@@ -2,6 +2,7 @@ import { dayKey, level, levelName, openSheet, setTab, CATS, ENERGY } from '../st
 import { useConta } from '../sync.js'
 import { StatusConta } from './Conta.jsx'
 import Icon from '../icons.jsx'
+import { descobertas } from '../descobertas.js'
 
 const DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']
 function ultimosDias(n) {
@@ -80,6 +81,11 @@ export default function Progresso({ s }) {
         </section>
       )}
 
+      {(() => { const d = descobertas(s).slice(0, 2); return d.length > 0 && (
+        <section className="prog-click" onClick={() => setTab('voce')} role="button">
+          <div className="prog-t"><span>Descobertas</span><Icon n="right" s={14} className="muted" /></div>
+          {d.map((x, i) => <div key={i} className="desc sm"><Icon n={x.ic} s={15} /><p>{x.texto}</p></div>)}
+        </section>) })()}
       <section>
         <div className="prog-t"><span>Onde seu XP foi</span></div>
         {Object.entries(s.attrs).map(([k, v]) => (

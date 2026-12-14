@@ -5,6 +5,7 @@ import { getState, update, log, nowMin, toMin, DESAFIOS } from './store.js'
 import { candidates, baseCtx, ctxFor, missionFor } from './engine.js'
 import { learn, chooseStyle } from './brain.js'
 import { notifText, riskText, estudoText } from './copy.js'
+import { vontadeChegando } from './descobertas.js'
 
 const diasAte = k => Math.round((new Date(k + 'T12:00') - new Date(new Date().toDateString() + ' 12:00')) / 86400e3)
 const quandoTxt = n => n <= 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`
@@ -57,6 +58,8 @@ export function inQuiet(prefs) {
 }
 
 function riskNow(s) {
+  // nicotina: previsão feita com os próprios registros de cigarro
+  if (s.perfil.desafios.includes('nicotina')) { const v = vontadeChegando(s); if (v) return { key: 'nicotina', d: DESAFIOS.nicotina, h: v.h } }
   const since = Date.now() - 21 * 864e5, m = nowMin()
   for (const key of s.perfil.desafios) {
     const d = DESAFIOS[key]; if (!d || d.tipo === 'travado') continue
@@ -91,7 +94,7 @@ export function tick(force = false) {
         d.notif.pending.ignorada = true
         log(d, 'notif_ignorada', { ref: p.id })
         const m = p.id && missionFor(d, p.id)
-        if (m) learn(d.brain, ctxFor(d, m, { style: p.style, canal: 'notif' }), 0)
+        if (m) learn(d.brain, ctxFor(d, m, { style: p.style, canal: 'notif' }), 0, d.perfil)
       })
       if (!inQuiet(s.prefs)) sysNotify('Ainda está aqui', p.text, p)
     }
@@ -108,10 +111,10 @@ export function tick(force = false) {
     return send({ id: est.id, kind: 'task', style, motivo: 'estudo', avisoKey: est.key, text: estudoText(est.ev, style, s.perfil, seed) })
   }
   const r = riskNow(s)
-  if (r && !s.notif.avisados['risco-' + r.key]) {
+  if (r && !s.notif.avisados['risco-' + r.key + '-' + r.h]) {
     const style = chooseStyle(s.brain, { ...baseCtx(s), kind: 'petisco', cat: 'Saúde', dur: 5 }, s.perfil, 'risk' + seed)
     const dica = (r.d.dicas || ['largar o celular por 2 minutos'])[seed % (r.d.dicas?.length || 1)]
-    return send({ id: null, risco: r.key, kind: 'risco', style, motivo: 'risco', avisoKey: 'risco-' + r.key, text: riskText(r.d, dica, style, s.perfil) })
+    return send({ id: null, risco: r.key, kind: 'risco', style, motivo: 'risco', avisoKey: 'risco-' + r.key + '-' + r.h, text: riskText(r.d, dica, style, s.perfil) })
   }
   const base = baseCtx(s), top = cands.filter(c => c.rank < 5)[0]
   const quiet = Date.now() - s.notif.last > 75 * 60000 && base.sinceStart > 90

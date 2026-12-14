@@ -18,8 +18,14 @@ App (PWA) para quem tem TDAH: missões pequenas no lugar de listas enormes, um F
 
 | Rede | Camadas | Pesos |
 |---|---|---|
-| Ação | 27 → 64 → 32 → 1 | 3.905 |
-| Gostos | 164 → 64 → 32 → 1 | 12.673 |
+| Ação | 40 → 64 → 32 → 1 (+ especialista linear) | 4.737 |
+| Gostos | 170 → 64 → 32 → 1 (+ especialista linear) | 13.057 |
+
+Desde a v4 as redes usam o otimizador Adam e combinam dois especialistas (a rede profunda e um modelo linear que aprende rápido com poucos dados), pesados pelo acerto recente de cada um. Cada previsão é anotada antes de a rede ver a resposta, e o app mostra esse acerto em Você.
+
+**Dados online usados como sinais:** clima e luz do dia (Open-Meteo, pela cidade aproximada do acesso, sem pedir localização), feriados nacionais (BrasilAPI), visualizações, duração e canal dos vídeos.
+
+**Descobertas:** o app cruza humor, cigarros, Feed, clima e horários dos seus registros e só mostra um padrão quando há amostra suficiente. A previsão da vontade de fumar usa seus próprios registros (dias parecidos e recentes pesam mais) para avisar antes do horário de pico.
 
 Elas treinam só com os dados da pessoa, salvos no navegador (localStorage).
 

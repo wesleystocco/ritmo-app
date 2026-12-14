@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { update, award, toast, log, setTab, getState, openSheet } from '../store.js'
 import { startMission } from '../engine.js'
 import { tasteLearn } from '../brain.js'
+import { mundo } from '../mundo.js'
 import { montarFeed, MAX_CARDS } from '../feed.js'
 import Icon from '../icons.jsx'
 
@@ -16,7 +17,7 @@ const TIPO = {
 }
 let memo = null // feed montado fica guardado enquanto o app está aberto
 
-const ctxNow = s => ({ vistosHoje: s.feed.vistos, dose: s.feed.dose, hora: new Date().getHours() * 60, humor: s.humorHoje })
+const ctxNow = s => { const mu = mundo(); return { vistosHoje: s.feed.vistos, dose: s.feed.dose, hora: new Date().getHours() * 60, humor: s.humorHoje, chuva: !!mu?.chuva, folga: [0, 6].includes(new Date().getDay()) || !!mu?.feriado } }
 function reagir(item, y, forte = false) {
   update(d => {
     tasteLearn(d.taste, item, ctxNow(d), y)

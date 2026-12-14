@@ -17,6 +17,16 @@ function idioma(t) {
   return pt >= en && pt > 0 ? 'pt' : en > pt ? 'en' : 'visual'
 }
 
+// '1,2 mi de visualizações', '35 mil views', '1.234.567 visualizações' → número
+function views(t) {
+  if (!t) return 0
+  const m = String(t).toLowerCase().replace(/\u00a0/g, ' ').match(/([\d.,]+)\s*(mil|mi|bi|k|m|b)?\b/)
+  if (!m) return 0
+  const mult = { mil: 1e3, k: 1e3, mi: 1e6, m: 1e6, bi: 1e9, b: 1e9 }[m[2]] || 1
+  const num = mult > 1 ? parseFloat(m[1].replace(',', '.')) : parseFloat(m[1].replace(/[.,]/g, ''))
+  return Math.round((num || 0) * mult)
+}
+
 function dados(html) {
   const i = html.indexOf('var ytInitialData = ')
   if (i < 0) return null
@@ -33,14 +43,14 @@ function coletar(no, out, vistos) {
     const dur = v.lengthText?.simpleText || ''
     const seg = dur.split(':').reduce((a, x) => a * 60 + (+x || 0), 0)
     if (!v.badges?.some(b => /AO VIVO|LIVE/i.test(JSON.stringify(b))) && dur && seg <= 600)
-      out.push({ id: v.videoId, titulo: v.title?.runs?.map(r => r.text).join('') || '', canal: v.ownerText?.runs?.[0]?.text || '', dur, seg, vertical: false })
+      out.push({ id: v.videoId, titulo: v.title?.runs?.map(r => r.text).join('') || '', canal: v.ownerText?.runs?.[0]?.text || '', dur, seg, vertical: false, views: views(v.viewCountText?.simpleText || v.viewCountText?.runs?.map(r => r.text).join('') || v.shortViewCountText?.simpleText) })
   }
   const s = no.shortsLockupViewModel
   if (s) {
     const id = (s.entityId || '').replace('shorts-shelf-item-', '') || s.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId
     if (id && /^[\w-]{11}$/.test(id) && !vistos.has(id)) {
       vistos.add(id)
-      out.push({ id, titulo: s.overlayMetadata?.primaryText?.content || s.accessibilityText || '', canal: '', dur: '', seg: 45, vertical: true })
+      out.push({ id, titulo: s.overlayMetadata?.primaryText?.content || s.accessibilityText || '', canal: '', dur: '', seg: 45, vertical: true, views: views(s.overlayMetadata?.secondRow?.metadataParts?.[0]?.text?.content || s.overlayMetadata?.secondaryText?.content) })
     }
   }
   for (const k in no) if (k !== 'videoRenderer' && k !== 'shortsLockupViewModel') coletar(no[k], out, vistos)

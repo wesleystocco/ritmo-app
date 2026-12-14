@@ -4,6 +4,7 @@
    pessoa engaja com o conteúdo de estudo. */
 import { getState, update, uid } from './store.js'
 import { tasteScore } from './brain.js'
+import { mundo } from './mundo.js'
 import { candidates } from './engine.js'
 import { pedirIA } from './companion.js'
 import { temasAprender, categorias, sortearPerguntas, buscaEstudo, relevante } from './learn.js'
@@ -73,7 +74,7 @@ async function videos(q, topico, estudo, tipo = 'shorts') {
   // português primeiro; vídeos 'visuais' (sem fala/texto) entram de vez em quando; inglês fica de fora
   const it = (j.itens || []).filter(v => v.lang !== 'en')
   const pt = it.filter(v => v.lang === 'pt'), vis = it.filter(v => v.lang === 'visual').slice(0, Math.max(1, Math.floor(pt.length / 4)))
-  return [...pt, ...vis].map(v => ({ id: 'v' + uid(), tipo: 'video', vid: v.id, vertical: v.vertical, titulo: v.titulo, fonte: v.canal, topico, estudo, pt: v.lang === 'pt', link: 'https://www.youtube.com/watch?v=' + v.id }))
+  return [...pt, ...vis].map(v => ({ id: 'v' + uid(), tipo: 'video', vid: v.id, vertical: v.vertical, titulo: v.titulo, fonte: v.canal, topico, estudo, pt: v.lang === 'pt', lang: v.lang, views: v.views || 0, seg: v.seg || 0, link: 'https://www.youtube.com/watch?v=' + v.id }))
 }
 const misturar = listas => { const out = []; let k = 0; while (listas.some(l => l.length)) { const l = listas[k++ % listas.length]; if (l.length) out.push(l.shift()) } return out }
 
@@ -108,8 +109,11 @@ export async function montarFeed() {
    conforme a dose (que sobe quando a pessoa engaja com conteúdo de estudo),
    uma pergunta rápida depois de cada bloco e, às vezes, uma notícia/curiosidade. */
 export function ordenar(s, { vEst, vFun, outros, quiz }) {
-  const ctx = { vistosHoje: s.feed.vistos, dose: s.feed.dose, hora: new Date().getHours() * 60, humor: s.humorHoje }
-  const rank = l => l.map(x => [tasteScore(s.taste, x, ctx) + Math.random() * 0.15, x]).sort((a, b) => b[0] - a[0]).map(x => x[1])
+  const mu = mundo()
+  const ctx = { vistosHoje: s.feed.vistos, dose: s.feed.dose, hora: new Date().getHours() * 60, humor: s.humorHoje, chuva: !!mu?.chuva, folga: [0, 6].includes(new Date().getDay()) || !!mu?.feriado }
+  // explora mais no começo; quando a rede já conhece a pessoa, foca no que funciona
+  const explora = 0.3 / Math.sqrt(1 + (s.taste.n || 0) / 15)
+  const rank = l => l.map(x => [tasteScore(s.taste, x, ctx) + Math.random() * explora, x]).sort((a, b) => b[0] - a[0]).map(x => x[1])
   const fun = rank(vFun), extra = rank(outros)
   const est = vEst // mantém a mistura entre temas
   const out = []

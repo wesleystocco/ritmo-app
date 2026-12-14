@@ -2,26 +2,34 @@
    escolher o tom e decidir quando oferecer a versão mínima. */
 import { ENERGY, PER_ORD, addDays, nowMin, toMin, periodoAtual, update, getState, award, log, toast, openSheet, closeSheet, setTab, uid } from './store.js'
 import { predict, chooseStyle, learn } from './brain.js'
+import { mundo } from './mundo.js'
 
 export const cigsDia = (s, key = s.day) => (s.cig?.logs || []).filter(t => dayKeyOf(t) === key).length
 const dayKeyOf = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }
 export function baseCtx(s) {
   const d = new Date()
   const wk = Date.now() - 7 * 864e5
-  let sent = 0, ign = 0, lastStart = 0
+  let sent = 0, ign = 0, lastStart = 0, feitas24 = 0, focoHoje = 0
+  const h24 = Date.now() - 864e5
   for (const e of s.eventos) {
     if (e.t >= wk && e.tipo === 'notif') sent++
     if (e.t >= wk && e.tipo === 'notif_ignorada') ign++
     if (e.tipo === 'inicio' && e.t > lastStart) lastStart = e.t
+    if (e.tipo === 'conclusao' && e.t >= h24) feitas24++
+    if (e.tipo === 'foco' && dayKeyOf(e.t) === s.day) focoHoje += e.min || 0
   }
+  const mu = mundo(), ultCig = s.cig?.logs?.[s.cig.logs.length - 1]
   return {
     hora: d.getHours() * 60 + d.getMinutes(), weekend: [0, 6].includes(d.getDay()), energy: s.energy || 2,
     ignoreRate: sent ? ign / sent : 0, sinceStart: lastStart ? (Date.now() - lastStart) / 60000 : 240,
     canal: 'app', kind: 'task', cat: 'Disciplina', dur: 15,
     humor: s.humorHoje || 0, cigs: cigsDia(s), feedMin: (s.feed?.seg || 0) / 60,
+    dow: d.getDay(), feriado: !!mu?.feriado, chuva: !!mu?.chuva, temp: mu?.temp ?? null, diaClaro: mu ? mu.dia : null,
+    desdeCig: ultCig ? (Date.now() - ultCig) / 60000 : null, feitas24, focoHoje, progresso: s.dayXp / (ENERGY[s.energy || 2].meta || 80),
   }
 }
-export const ctxFor = (s, m, extra = {}) => ({ ...baseCtx(s), cat: m.cat, kind: m.kind, dur: m.dur, isMin: m.isMin, adiada: m.adiada || 0, style: m.style, ...extra })
+const diasAte = k => k ? Math.max(0, Math.round((new Date(k + 'T12:00') - new Date(new Date().toDateString() + ' 12:00')) / 864e5)) : null
+export const ctxFor = (s, m, extra = {}) => ({ ...baseCtx(s), cat: m.cat, kind: m.kind, dur: m.dur, isMin: m.isMin, adiada: m.adiada || 0, style: m.style, prio: m.prio, prazoDias: diasAte(m.prazo), revisao: !!m.revisao, ...extra })
 
 export function missionFromTask(s, t, opts = {}) {
   const e = s.energy || 2, maxDur = ENERGY[e].max
@@ -39,7 +47,7 @@ export function missionFromTask(s, t, opts = {}) {
   }
   if (isMin) { passo = t.versaoMinima || t.passo || t.titulo; dur = Math.min(5, t.duracao) }
   return { kind: 'task', id: t.id, titulo: t.titulo, passo, dur, cat: t.categoria, isMin, adaptivo, combo: t.combo, horario: t.horario,
-           prio: t.prioridade, adiada: t.vezesAdiada, etapaId: (!isMin && et) ? et.id : null }
+           prio: t.prioridade, prazo: t.prazo, revisao: !!t.revisao, adiada: t.vezesAdiada, etapaId: (!isMin && et) ? et.id : null }
 }
 export function missionFromRotina(r) {
   const rest = r.itens.filter(i => !i.feita)
@@ -101,7 +109,7 @@ export function startMission(id, o = {}) {
     const m = t ? missionFromTask(s, t, { forceMin: o.forceMin }) : r ? missionFromRotina(r) : null
     if (!m) return
     const style = o.style || (s.notif.pending?.id === id ? s.notif.pending.style : null) || (candidates(s).find(c => c.id === id)?.style) || s.perfil.estiloInicial
-    learn(s.brain, ctxFor(s, m, { style, canal: o.canal || 'app' }), 1)
+    learn(s.brain, ctxFor(s, m, { style, canal: o.canal || 'app' }), 1, s.perfil)
     clearPending(s, id)
     log(s, 'inicio', { ref: id, cat: m.cat, h: new Date().getHours() })
     award(s, 5, 'Começou', m.cat)
@@ -135,7 +143,7 @@ export function doneMission(id) {
     const t = s.tasks.find(x => x.id === id)
     if (t) {
       const m = missionFromTask(s, t)
-      learn(s.brain, ctxFor(s, m, { style: m.style || s.perfil.estiloInicial }), 1)
+      learn(s.brain, ctxFor(s, m, { style: m.style || s.perfil.estiloInicial }), 1, s.perfil)
       completeStep(s, id, m.isMin, m.etapaId)
     } else {
       const r = s.rotinas.find(x => x.id === id); if (!r) return
@@ -149,7 +157,7 @@ export function adiar(id, canal = 'app') {
   let heavy = false
   update(s => {
     const m = missionFor(s, id)
-    if (m) learn(s.brain, ctxFor(s, m, { style: s.notif.pending?.id === id ? s.notif.pending.style : m.style, canal }), 0)
+    if (m) learn(s.brain, ctxFor(s, m, { style: s.notif.pending?.id === id ? s.notif.pending.style : m.style, canal }), 0, s.perfil)
     s.snooze[id] = Date.now() + 15 * 60000
     log(s, 'adiar', { ref: id })
     clearPending(s, id)
@@ -163,7 +171,7 @@ export function adiar(id, canal = 'app') {
 export function hojeNao(id, canal = 'app') {
   update(s => {
     const m = missionFor(s, id)
-    if (m) learn(s.brain, ctxFor(s, m, { style: s.notif.pending?.id === id ? s.notif.pending.style : m.style, canal }), 0)
+    if (m) learn(s.brain, ctxFor(s, m, { style: s.notif.pending?.id === id ? s.notif.pending.style : m.style, canal }), 0, s.perfil)
     s.skip[id] = s.day; log(s, 'hojenao', { ref: id }); clearPending(s, id)
   })
   closeSheet(); toast('"Hoje não" é uma resposta válida.')
