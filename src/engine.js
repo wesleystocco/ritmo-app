@@ -3,6 +3,7 @@
 import { ENERGY, PER_ORD, addDays, nowMin, toMin, periodoAtual, update, getState, award, log, toast, openSheet, closeSheet, setTab, uid } from './store.js'
 import { predict, chooseStyle, learn } from './brain.js'
 import { mundo } from './mundo.js'
+import { sinaisContadores } from './contadores.js'
 
 export const cigsDia = (s, key = s.day) => (s.cig?.logs || []).filter(t => dayKeyOf(t) === key).length
 const dayKeyOf = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }
@@ -26,6 +27,7 @@ export function baseCtx(s) {
     humor: s.humorHoje || 0, cigs: cigsDia(s), feedMin: (s.feed?.seg || 0) / 60,
     dow: d.getDay(), feriado: !!mu?.feriado, chuva: !!mu?.chuva, temp: mu?.temp ?? null, diaClaro: mu ? mu.dia : null,
     desdeCig: ultCig ? (Date.now() - ultCig) / 60000 : null, feitas24, focoHoje, progresso: s.dayXp / (ENERGY[s.energy || 2].meta || 80),
+    ...sinaisContadores(s),
   }
 }
 const diasAte = k => k ? Math.max(0, Math.round((new Date(k + 'T12:00') - new Date(new Date().toDateString() + ' 12:00')) / 864e5)) : null

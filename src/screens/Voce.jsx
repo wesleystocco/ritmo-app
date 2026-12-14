@@ -76,7 +76,7 @@ export default function Voce({ s }) {
       <p className="small muted" style={{ margin: '4px 0 0' }}>Uma rede neural que roda só no seu aparelho e aprende com o que você começa, adia ou ignora. Ninguém mais vê esses dados.</p>
       <div className="card mt-s">
         <NeuralArt L={s.brain.L} />
-        <div className="small muted" style={{ marginTop: 4 }}>40 sinais → 64 → 32 neurônios → chance de começar · {ins.params.toLocaleString('pt-BR')} pesos. Somando a rede de gostos, são {(ins.params + paramCount(s.taste.L)).toLocaleString('pt-BR')} pesos treinados só no seu celular</div>
+        <div className="small muted" style={{ marginTop: 4 }}>42 sinais → 64 → 32 neurônios → chance de começar · {ins.params.toLocaleString('pt-BR')} pesos. Somando a rede de gostos, são {(ins.params + paramCount(s.taste.L)).toLocaleString('pt-BR')} pesos treinados só no seu celular</div>
         <div className="row between small" style={{ marginTop: 6 }}><span className="muted">{ins.n} interações aprendidas</span><b>{conf}% de você, {100 - conf}% palpite inicial</b></div>
         <div className="bar" style={{ marginTop: 6 }}><i style={{ width: conf + '%', background: 'var(--acc)' }} /></div>
         {ins.n < 10 && <p className="small muted" style={{ margin: '10px 0 0' }}>Ainda estou te conhecendo. Cada "Começar", "Adiar" ou "Hoje não" me ensina algo.</p>}

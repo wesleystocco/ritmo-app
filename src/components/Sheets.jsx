@@ -8,6 +8,7 @@ import { chime } from '../sound.js'
 import Icon from '../icons.jsx'
 import { HumorIA, Memoria, Avatar } from '../screens/Amigo.jsx'
 import { CigConfig } from '../screens/Cigarros.jsx'
+import { SessaoEstudo } from '../screens/Sessao.jsx'
 import { Instalar, Sobre, INTERESSES } from './Extras.jsx'
 import { HUMORES_IA } from '../companion.js'
 import Conta from './Conta.jsx'
@@ -506,7 +507,7 @@ const MAP = {
   rotina: [RotinaRun, true], rotinaForm: [RotinaForm, true], fimFoco: [FimFoco], parei: [Parei],
   naoSei: [NaoSei], travei: [Travei], respirar: [Respirar, true], feed: [Feed, true], feedDone: [FeedDone], urge: [Urge, true],
   revisao: [Revisao, true], recompensa: [Recompensa], apagar: [Apagar],
-  humorIA: [HumorIA, true], memoria: [Memoria], cigConfig: [CigConfig, true], instalar: [Instalar], sobre: [Sobre, true], conta: [Conta, true],
+  humorIA: [HumorIA, true], memoria: [Memoria], cigConfig: [CigConfig, true], instalar: [Instalar], sobre: [Sobre, true], conta: [Conta, true], estudar: [SessaoEstudo, true],
 }
 export default function SheetHost({ s, sheet }) {
   if (!sheet) return null

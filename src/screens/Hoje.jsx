@@ -1,6 +1,7 @@
 import { ENERGY, CATS, update, log, toast, openSheet, award, setTab, level, levelName } from '../store.js'
 import Icon from '../icons.jsx'
 import { CigCard } from './Cigarros.jsx'
+import { ContadoresHoje } from './Contadores.jsx'
 import { useInstall } from '../components/Extras.jsx'
 import { cigsDia } from '../engine.js'
 import { useTocando } from './Sons.jsx'
@@ -41,7 +42,7 @@ function Atalhos({ s }) {
     ['amigo', 'Amigo', 'chat', 't-violet', nmsg ? 'Conversar' : 'Diga oi'],
     ['feed', 'Feed', 'feed', 't-pink', `${Math.round(s.feed.seg / 60)} min hoje`],
     ['estudos', 'Estudos', 'book', 't-blue', s.estudos.materias.length ? `${s.estudos.materias.length} matéria(s)` : 'Enviar PDF'],
-    ['cigarros', 'Cigarros', 'cig', 't-amber', `${cigsDia(s)} hoje`],
+    ['contadores', 'Contadores', 'drop', 't-amber', s.contadores.length ? `${s.contadores.length + (s.cig.logs.length ? 1 : 0)} ativos` : `${cigsDia(s)} cigarros hoje`],
     ['sons', 'Sons', 'headphones', 't-slate', toc ? 'tocando: ' + somNome(toc) : 'rádios e sons'],
     ['rotinas', 'Rotinas', 'repeat', 't-green', `${s.rotinas.length} rotinas`],
     ['jornada', 'Jornada', 'mountain', 't-red', levelName(level(s.xpTotal))],
@@ -90,7 +91,7 @@ export default function Hoje({ s }) {
       <Humor s={s} />
     </>
   )
-  const cig = (s.perfil.desafios.includes('nicotina') || s.cig.logs.length > 0) && <CigCard s={s} />
+  const cig = <>{(s.perfil.desafios.includes('nicotina') || s.cig.logs.length > 0) && <CigCard s={s} />}<ContadoresHoje s={s} /></>
   if (!s.energy) return <>{head}<Energia s={s} />{cig}<Atalhos s={s} /><Demo /></>
 
   const meta = ENERGY[s.energy].meta

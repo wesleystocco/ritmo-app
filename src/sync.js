@@ -53,6 +53,15 @@ export function juntar(base, outro) {
   r.desejos = porId(base.desejos, outro.desejos)
   if (r.estudos && outro.estudos) r.estudos.materias = porId(base.estudos.materias, outro.estudos.materias)
   if (r.cig && outro.cig) r.cig.logs = uniq(base.cig.logs, outro.cig.logs).sort((a, b) => a - b)
+  if (base.contadores || outro.contadores) { // contadores: junta por id e soma os registros dos dois aparelhos
+    const o = new Map((outro.contadores || []).map(c => [c.id, c]))
+    r.contadores = porId(base.contadores || [], outro.contadores || []).map(c => { const x = o.get(c.id); if (!x || x === c) return c; const m = new Map(); [...x.logs, ...c.logs].forEach(l => m.set(l[0] + ':' + l[1], l)); return { ...c, logs: [...m.values()].sort((a, b) => a[0] - b[0]) } })
+  }
+  if (base.aprender && outro.aprender) { // memória: fica com a lembrança mais recente de cada item
+    r.aprender.itens = { ...outro.aprender.itens }
+    Object.entries(base.aprender.itens || {}).forEach(([k, v]) => { const x = r.aprender.itens[k]; if (!x || (v.t || 0) >= (x.t || 0)) r.aprender.itens[k] = v })
+    const ses = new Map(); [...(outro.aprender.sessoes || []), ...(base.aprender.sessoes || [])].forEach(x => ses.set(x.t, x)); r.aprender.sessoes = [...ses.values()].sort((a, b) => a.t - b.t).slice(-120)
+  }
   if (r.amigo && outro.amigo) { const m = new Map(); [...outro.amigo.msgs, ...base.amigo.msgs].forEach(x => m.set(x.ts + x.r + String(x.t).slice(0, 20), x)); r.amigo.msgs = [...m.values()].sort((a, b) => (a.ts || 0) - (b.ts || 0)).slice(-200) }
   const ev = new Map(); [...(outro.eventos || []), ...(base.eventos || [])].forEach(e => ev.set(e.t + e.tipo + (e.ref || ''), e))
   r.eventos = [...ev.values()].sort((a, b) => a.t - b.t).slice(-3000)

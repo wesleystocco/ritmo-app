@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { update, award, toast, log, setTab, getState, openSheet } from '../store.js'
 import { startMission } from '../engine.js'
 import { tasteLearn } from '../brain.js'
+import { registrarResposta } from '../aprendizagem.js'
 import { mundo } from '../mundo.js'
 import { montarFeed, MAX_CARDS } from '../feed.js'
 import Icon from '../icons.jsx'
@@ -58,7 +59,7 @@ function Card({ it, ativo, onOpen }) {
                   if (esc !== null) return; setEsc(i)
                   const ok = i === it.certa
                   reagir(it, 1)
-                  update(d => { d.feed.estudados++; if (it.qid) { d.feed.quizFeitos = [it.qid, ...(d.feed.quizFeitos || []).filter(x => x !== it.qid)].slice(0, 120) } if (ok) { d.feed.acertos = (d.feed.acertos || 0) + 1; award(d, 5, 'Acertou', 'Conhecimento') } const mat = it.mid && d.estudos.materias.find(x => x.id === it.mid); if (mat) { mat.respondidas = (mat.respondidas || 0) + 1; if (ok) mat.acertos = (mat.acertos || 0) + 1 } })
+                  update(d => { d.feed.estudados++; if (it.qid) registrarResposta(d, { item: it.qid, mid: it.mid || null, ok, via: 'feed' }); if (it.qid) { d.feed.quizFeitos = [it.qid, ...(d.feed.quizFeitos || []).filter(x => x !== it.qid)].slice(0, 120) } if (ok) { d.feed.acertos = (d.feed.acertos || 0) + 1; award(d, 5, 'Acertou', 'Conhecimento') } const mat = it.mid && d.estudos.materias.find(x => x.id === it.mid); if (mat) { mat.respondidas = (mat.respondidas || 0) + 1; if (ok) mat.acertos = (mat.acertos || 0) + 1 } })
                 }}>{o}</button>
               ))}
             </div>

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { newBrain, migrateBrain, newTaste, migrateTaste } from './brain.js'
+import { novoAprender } from './aprendizagem.js'
 
 /* ---------- datas ---------- */
 export const dayKey = (d = new Date()) =>
@@ -95,6 +96,8 @@ export const DEF = () => ({
   desejos: [],
   moodle: null,
   climaDias: {},
+  contadores: [],
+  aprender: novoAprender(),
   humorHoje: null,
   taste: newTaste(),
 })

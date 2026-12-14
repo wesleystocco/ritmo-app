@@ -4,7 +4,7 @@
    do dia, feriados, dia da semana) e medição honesta de quanto ela acerta. Duas redes neurais que rodam e
    treinam só no aparelho, com os dados de uma pessoa:
 
-   1. Rede de AÇÃO (40 → 64 → 32 → 1): aprende a chance de você
+   1. Rede de AÇÃO (42 → 64 → 32 → 1): aprende a chance de você
       COMEÇAR algo num contexto (hora, energia, humor, cigarros do
       dia, tempo de tela, categoria, tamanho, tom da mensagem…).
    2. Rede de GOSTOS (170 → 64 → 32 → 1): aprende o que você abre, curte
@@ -16,7 +16,7 @@ export const STYLES = ['gentil', 'direto', 'divertido', 'desafio']
 export const STYLE_NOME = { gentil: 'Gentil', direto: 'Direto', divertido: 'Divertido', desafio: 'Desafio' }
 const CATS_L = ['Conhecimento', 'Saúde', 'Carreira', 'Disciplina', 'Descanso']
 const KINDS = ['task', 'rotina', 'petisco']
-export const NIN = 40
+export const NIN = 42
 const NIN_V3 = 27
 const K_PRIOR = 25
 
@@ -77,7 +77,7 @@ export const paramCount = L => L.reduce((s, l) => s + l.w.length + l.b.length, 0
 
 /* ---------- rede de ação ---------- */
 const novoLin = n => ({ w: new Array(n).fill(0), b: 0 })
-export function newBrain() { return { v: 4, L: newMLP([NIN, 64, 32, 1]), lin: novoLin(NIN), perda: [0.25, 0.25], n: 0, pos: 0, buf: [], hist: [] } }
+export function newBrain() { return { v: 5, L: newMLP([NIN, 64, 32, 1]), lin: novoLin(NIN), perda: [0.25, 0.25], n: 0, pos: 0, buf: [], hist: [] } }
 /* Dois especialistas: um modelo linear (aprende rápido com poucos dados) e a
    rede profunda (pega combinações mais complexas com o tempo). O peso de cada
    um vem de quanto acertou recentemente. */
@@ -95,11 +95,11 @@ function retreinar(L, buf, epocas, lr, tag) { MOM.delete(tag); for (let e = 0; e
 // sinais novos começam neutros (0) nas lembranças antigas
 const completar = (x, n) => x.length >= n ? x.slice(0, n) : [...x, ...new Array(n - x.length).fill(0)]
 export function migrateBrain(b) {
-  if (b && b.v === 4 && b.L) { b.hist ||= []; if (!b.lin) { b.lin = novoLin(NIN); b.perda = [0.25, 0.25]; for (let e = 0; e < 8; e++) b.buf.forEach(([x, y]) => linStep(b.lin, x, y, 0.05)) } return b }
+  if (b && b.v === 5 && b.L) { b.hist ||= []; if (!b.lin) { b.lin = novoLin(NIN); b.perda = [0.25, 0.25]; for (let e = 0; e < 8; e++) b.buf.forEach(([x, y]) => linStep(b.lin, x, y, 0.05)) } return b }
   const nb = newBrain()
   if (b && b.buf?.length) {
-    nb.buf = b.buf.filter(r => [NIN_V3, NIN].includes(r[0].length)).map(([x, y]) => [completar(x, NIN), y])
-    nb.n = b.n || 0; nb.pos = b.pos || 0
+    nb.buf = b.buf.filter(r => r[0].length >= NIN_V3 && r[0].length <= NIN).map(([x, y]) => [completar(x, NIN), y])
+    nb.n = b.n || 0; nb.pos = b.pos || 0; nb.hist = b.hist || []
     retreinar(nb.L, nb.buf, 6, 0.002, 'acao')
     for (let e = 0; e < 8; e++) nb.buf.forEach(([x, y]) => linStep(nb.lin, x, y, 0.05))
   }
@@ -136,6 +136,9 @@ export function features(c) {
   v.push((c.prio || 2) / 3)                                          // prioridade
   v.push(c.prazoDias == null ? 0 : 1 - Math.min(c.prazoDias, 14) / 14) // prazo perto = 1
   v.push(c.revisao ? 1 : 0)                                          // revisão de estudo
+  // v5: contadores pessoais (a direção de cada um é descoberta pelos seus dados)
+  v.push(c.bons == null ? 0 : c.bons * 2 - 1)                        // metas boas de hoje (água, sono…)
+  v.push(c.ruins == null ? 0 : c.ruins)                              // excessos de hoje (álcool, doces…)
   return v
 }
 const r3 = x => +x.toFixed(3)

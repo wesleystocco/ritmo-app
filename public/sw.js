@@ -1,6 +1,6 @@
 /* Service worker do RITMO: deixa o app instalável, funciona offline
    e liga os botões da notificação (Começar / Adiar / Hoje não) ao app. */
-const CACHE = 'ritmo-v6'
+const CACHE = 'ritmo-v7'
 self.addEventListener('install', e => {
   self.skipWaiting()
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/icon.svg'])).catch(() => {}))

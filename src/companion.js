@@ -5,7 +5,7 @@ import { candidates, cigsDia } from './engine.js'
 import { tasteLearn } from './brain.js'
 import { temasAprender } from './learn.js'
 import { mundo } from './mundo.js'
-import { resumoParaIA } from './descobertas.js'
+import { resumoParaIA, aprendizagemParaIA, contadoresParaIA } from './descobertas.js'
 
 export const HUMORES_IA = [
   { id: 'parceiro', nome: 'Parceiro', desc: 'Tranquilo, leal, fala como amigo', ic: 'heart' },
@@ -25,7 +25,7 @@ function contexto(s) {
     cigs: cigsDia(s), cigsOntem: cigsDia(s, addDays(-1)), missao: m ? `${m.passo} (${m.titulo})` : '',
     tarefas: s.tasks.filter(t => t.status === 'aberta').slice(0, 6).map(t => t.titulo).join('; '),
     clima: (() => { const m = mundo(); return m ? `${m.desc || ''}${m.temp != null ? ', ' + Math.round(m.temp) + '°C' : ''}${m.cidade ? ' em ' + m.cidade : ''}` : '' })(),
-    feriado: mundo()?.feriado || '', descobertas: resumoParaIA(s),
+    feriado: mundo()?.feriado || '', descobertas: resumoParaIA(s), aprende: aprendizagemParaIA(s), contadores: contadoresParaIA(s),
   }
 }
 function perfilIA(s) {

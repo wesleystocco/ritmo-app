@@ -4,6 +4,8 @@ import { pedirIA } from '../companion.js'
 import { lerArquivo, interpretarLocal, ACEITA } from '../leitor.js'
 import { Moodle } from './Moodle.jsx'
 import Icon from '../icons.jsx'
+import { Pergunta } from './Sessao.jsx'
+import { METODOS, perfilAprendizagem, pendentes, ordemPerguntas, escolherMetodo, resumoAprendizagemIA } from '../aprendizagem.js'
 
 const REVISOES = [1, 3, 7] // repetição espaçada: revisar 1, 3 e 7 dias depois
 const TIPOS_TXT = 'PDF, Word, Excel, TXT ou foto (PNG/JPG)'
@@ -36,9 +38,9 @@ export function salvarPlano(plano, dias, arquivo, extra = {}) {
 }
 
 /* treino com as perguntas do próprio material */
-export function Treino({ m, onFim }) {
-  const [i, setI] = useState(0), [esc, setEsc] = useState(null), [ok, setOk] = useState(0)
-  const qs = m.perguntas
+export function Treino({ s, m, onFim }) {
+  const [i, setI] = useState(0), [ok, setOk] = useState(0)
+  const [qs] = useState(() => ordemPerguntas(s, m))
   if (!qs.length) return null
   if (i >= qs.length) return (
     <div className="treino pop" style={{ textAlign: 'center' }}>
@@ -49,29 +51,15 @@ export function Treino({ m, onFim }) {
     </div>
   )
   const p = qs[i]
-  const responder = k => {
-    if (esc !== null) return; setEsc(k); const certo = k === p.certa; if (certo) setOk(x => x + 1)
-    update(d => { const x = d.estudos.materias.find(y => y.id === m.id); if (x) { x.respondidas = (x.respondidas || 0) + 1; if (certo) x.acertos = (x.acertos || 0) + 1 } if (certo) award(d, 3, 'Acertou', 'Conhecimento'); d.feed.quizFeitos = [p.id, ...(d.feed.quizFeitos || []).filter(x => x !== p.id)].slice(0, 120) })
-  }
-  return (
-    <div className="treino">
-      <div className="row between small"><span className="muted">Pergunta {i + 1} de {qs.length}</span><span className="chip acc">{ok} certas</span></div>
-      <h3 style={{ marginTop: 8, lineHeight: 1.35 }}>{p.q}</h3>
-      <div className="opts">{p.opcoes.map((o, k) => (
-        <button key={k} className={'opt' + (esc === null ? '' : k === p.certa ? ' certo' : k === esc ? ' errado' : '')} onClick={() => responder(k)}><span>{o}</span></button>
-      ))}</div>
-      {esc !== null && <>
-        {p.exp && <p className="small pop" style={{ margin: '10px 0 0' }}><b>{esc === p.certa ? 'Isso!' : 'Quase.'}</b> {p.exp}</p>}
-        <button className="btn ink full mt-s" onClick={() => { setI(i + 1); setEsc(null) }}>{i + 1 < qs.length ? 'Próxima' : 'Ver resultado'}</button>
-      </>}
-    </div>
-  )
+  return <Pergunta key={p.id} p={p} mid={m.id} via="treino" comConf rotulo={`Pergunta ${i + 1} de ${qs.length} · ${ok} certas`} onFeito={(r, prox) => { if (r?.ok) setOk(x => x + 1); if (prox) setI(i + 1) }} />
 }
 
 function Materia({ s, m }) {
   const [aberto, setAberto] = useState(false), [treino, setTreino] = useState(false)
   const feitos = m.topicos.filter(t => t.feito).length
   const prox = s.tasks.filter(t => t.materia === m.id && t.revisao && t.status === 'aberta').map(t => t.prazo).sort()[0]
+  const [sug] = useState(() => escolherMetodo(s, m))
+  const vencidos = pendentes(s, m).length
   return (
     <div className="card mt-s">
       <div className="row between"><div className="row" style={{ gap: 8 }}><span className="tile-ic sm t-blue"><Icon n={m.origem === 'moodle' ? 'link' : 'book'} s={18} /></span><h3>{m.nome}</h3></div>
@@ -81,13 +69,15 @@ function Materia({ s, m }) {
         <span className={'chip' + (m.ia ? ' acc' : '')}>{m.ia ? 'interpretado pela IA' : 'leitura automática'}</span>
         <span className="chip">{m.prova ? `prova ${m.prova.slice(8, 10)}/${m.prova.slice(5, 7)}` : 'sem data'}</span>
         {prox && <span className="chip gold">revisão {prox === s.day ? 'hoje' : prox.slice(8, 10) + '/' + prox.slice(5, 7)}</span>}
+        {vencidos > 0 && <span className="chip acc">{vencidos} {vencidos === 1 ? 'item esfriando' : 'itens esfriando'} na memória</span>}
       </div>
       {m.resumo && <p className="small" style={{ margin: '10px 0 0', lineHeight: 1.5 }}>{aberto || m.resumo.length < 260 ? m.resumo : m.resumo.slice(0, 260) + '…'}</p>}
       {(m.conceitos?.length > 0 || m.resumo?.length >= 260) && <button className="link" onClick={() => setAberto(!aberto)}>{aberto ? 'Mostrar menos' : 'Ver resumo e conceitos'}</button>}
       {aberto && m.conceitos?.length > 0 && <div className="conceitos">{m.conceitos.map(c => <div key={c.termo}><b>{c.termo}</b><span className="small muted">{c.def}</span></div>)}</div>}
       {aberto && m.dica && <p className="small muted"><Icon n="bulb" s={14} /> {m.dica}</p>}
-      {m.perguntas?.length > 0 && !treino && <button className="btn acc full mt-s" onClick={() => setTreino(true)}><Icon n="question" s={18} />Treinar com {m.perguntas.length} perguntas do material{m.respondidas ? ` · ${Math.round((m.acertos || 0) / m.respondidas * 100)}% de acerto` : ''}</button>}
-      {treino && <Treino m={m} onFim={() => { setTreino(false); update(d => { const t = d.tasks.find(x => x.materia === m.id && x.revisao && x.status === 'aberta' && x.prazo <= d.day); if (t) { t.status = 'feita'; log(d, 'revisao', { ref: m.id }) } }) }} />}
+      {!treino && <button className="btn acc full mt-s" onClick={() => openSheet('estudar', { mid: m.id })}><Icon n="play" s={18} />Estudar agora{sug ? ` · ${METODOS[sug.k].curto.toLowerCase()}` : ''}</button>}
+      {m.perguntas?.length > 0 && !treino && <button className="btn soft full mt-s" onClick={() => setTreino(true)}><Icon n="question" s={18} />Treinar {m.perguntas.length} perguntas{m.respondidas ? ` · ${Math.round((m.acertos || 0) / m.respondidas * 100)}% de acerto` : ''}</button>}
+      {treino && <Treino s={s} m={m} onFim={() => { setTreino(false); update(d => { const t = d.tasks.find(x => x.materia === m.id && x.revisao && x.status === 'aberta' && x.prazo <= d.day); if (t) { t.status = 'feita'; log(d, 'revisao', { ref: m.id }) } }) }} />}
       <div className="row between small mt-s"><span className="muted">Tópicos</span><b>{feitos}/{m.topicos.length}</b></div>
       <div className="bar" style={{ marginTop: 6 }}><i style={{ width: (feitos / Math.max(1, m.topicos.length) * 100) + '%' }} /></div>
       {m.topicos.map(t => {
@@ -126,7 +116,7 @@ export default function Estudos({ s }) {
       if (texto.replace(/\s/g, '').length < 40 && !imagens.length) { setSt(null); return toast('Não achei texto nesse arquivo.') }
       setSt({ fase: 'Interpretando o conteúdo…', prog: 1, nome })
       let plano = null
-      try { plano = await pedirIA({ modo: 'estudo', nome, tipo, area: s.sobre.area, dias: +dias || null, texto: texto.slice(0, 16000), imagens }, 90000) } catch (e) { plano = null }
+      try { plano = await pedirIA({ modo: 'estudo', nome, tipo, area: s.sobre.area, aprende: resumoAprendizagemIA(s), dias: +dias || null, texto: texto.slice(0, 16000), imagens }, 90000) } catch (e) { plano = null }
       if (!plano?.topicos?.length) { plano = interpretarLocal(nome, partes.flatMap(p => p.paginas)); toast('Li o material no modo automático (a IA completa está desligada).') }
       salvarPlano(plano, dias, nome, { tipo })
       setSt(null); toast('Pronto! Resumo, perguntas e revisões criados.', 10, true)
@@ -162,6 +152,8 @@ export default function Estudos({ s }) {
         )}
       </div>
 
+      <PerfilAprendizagem s={s} />
+
       <Moodle s={s} />
 
       <div className="card mt-s">
@@ -178,4 +170,35 @@ export default function Estudos({ s }) {
     </>
   )
   function add() { const v = obj.trim(); if (!v) return; update(d => { if (!d.sobre.objetivos.includes(v)) d.sobre.objetivos.push(v) }); setObj(''); toast('Anotado. Vai aparecer no seu Feed.') }
+}
+
+/* como você aprende: o que o app já mediu */
+function PerfilAprendizagem({ s }) {
+  const p = perfilAprendizagem(s), pct = x => Math.round(x * 100)
+  if (!s.estudos.materias.length) return null
+  const vazio = !p.sessoes && p.respostas < 5
+  const maxG = Math.max(0.05, ...p.metodos.map(x => Math.abs(x.ganho)))
+  return (
+    <div className="card mt-s">
+      <h3>Como você aprende</h3>
+      {vazio ? <p className="small muted" style={{ margin: '6px 0 0' }}>Cada pessoa aprende de um jeito. Use o "Estudar agora" nas suas matérias: eu vou alternar entre vídeo, leitura, exercícios, cartões e explicar com suas palavras, e no fim de cada sessão confiro o que fixou. Em poucas sessões eu descubro o que funciona para você.</p> : <>
+        {p.metodos.length > 0 && <>
+          <div className="small muted" style={{ marginTop: 6 }}>O que mais fixa (acerto acima do esperado depois da sessão)</div>
+          {p.metodos.map(x => (
+            <div key={x.k} className="attr apr"><span><Icon n={METODOS[x.k].ic} s={14} /> {METODOS[x.k].curto}</span>
+              <div className="bar"><i style={{ width: Math.max(4, (x.ganho + maxG) / (2 * maxG) * 100) + '%', background: x.ganho >= 0 ? 'var(--acc)' : 'var(--muted)' }} /></div>
+              <b className="small">{x.ganho >= 0 ? "+" : ""}{pct(x.ganho)} · {Math.ceil(x.n)}x</b></div>
+          ))}
+        </>}
+        <div className="apr-grid mt-s">
+          <div><span className="small muted">Foco ideal</span><b>{p.foco.min} min</b><span className="small muted">{p.foco.n >= 3 ? `de ${p.foco.n} sessões` : 'padrão inicial'}</span></div>
+          <div><span className="small muted">Você retém</span><b>{p.retencao.novo < 1 ? 'menos de 1 dia' : `~${Math.round(p.retencao.novo)} dia${Math.round(p.retencao.novo) > 1 ? 's' : ''}`}</b><span className="small muted">conteúdo novo; firme: ~{Math.round(p.retencao.firme)} dias</span></div>
+          {p.calib.nCerteza >= 3 && <div><span className="small muted">Quando tem certeza</span><b>{pct(1 - p.calib.erroComCerteza)}% certo</b><span className="small muted">{p.calib.erroComCerteza >= 0.3 ? 'cuidado com a falsa certeza' : 'boa noção do que sabe'}</span></div>}
+          {p.periodo && <div><span className="small muted">Melhor horário</span><b>{p.periodo.melhor.k}</b><span className="small muted">{pct(p.periodo.melhor.acerto)}% de acerto</span></div>}
+          {p.dificeis[0] && <div><span className="small muted">Mais difícil agora</span><b style={{ fontSize: 16 }}>{p.dificeis[0].nome}</b><span className="small muted">{pct(p.dificeis[0].acerto)}% de acerto</span></div>}
+        </div>
+        <p className="small muted" style={{ margin: '10px 0 0' }}>As revisões são marcadas para quando a SUA memória começa a falhar, não em dias fixos.</p>
+      </>}
+    </div>
+  )
 }

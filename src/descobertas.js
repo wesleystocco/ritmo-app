@@ -2,6 +2,8 @@
    amostra suficiente; nada de chute. Também prevê quando costuma bater a
    vontade de fumar, para avisar antes. */
 import { dayKey } from './store.js'
+import { descobertasAprendizagem, resumoAprendizagemIA } from './aprendizagem.js'
+import { descobertasContadores, direcao, totalDia, fmt } from './contadores.js'
 
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 const dk = t => dayKey(new Date(t))
@@ -83,6 +85,7 @@ export function descobertas(s) {
     const canal = Object.entries(s.taste.canais || {}).sort((a, b) => b[1] - a[1])[0]
     out.push({ ic: 'heart', forca: 0.4, texto: `No Feed, o que mais te prende é ${tp[0][0]}${tp[1][1] > 0.5 ? ` e ${tp[1][0]}` : ''}${canal && canal[1] > 1.5 ? `, e você costuma curtir o canal ${canal[0]}` : ''}.` })
   }
+  out.push(...descobertasAprendizagem(s), ...descobertasContadores(s))
   return out.sort((a, b) => b.forca - a.forca)
 }
 
@@ -120,4 +123,6 @@ export function vontadeChegando(s) {
   if (lambda >= 0.5 && lambda >= mediaHora * 1.6 && (!p.depoisDe || desde >= p.depoisDe * 0.7)) return { h: prox, lambda }
   return null
 }
-export const resumoParaIA = s => descobertas(s).slice(0, 4).map(d => d.texto).join(' ')
+export const resumoParaIA = s => descobertas(s).slice(0, 5).map(d => d.texto).join(' ')
+export const aprendizagemParaIA = resumoAprendizagemIA
+export const contadoresParaIA = s => (s.contadores || []).map(c => { const d = direcao(s, c); return `${c.nome}: ${fmt(c, totalDia(c, s.day))} hoje${c.meta ? ' (' + (d.dir === 'mais' ? 'meta ' : 'limite ') + fmt(c, c.meta) + ')' : ''}, ${d.dir === 'mais' ? 'mais é melhor' : 'menos é melhor'}` }).join('; ')

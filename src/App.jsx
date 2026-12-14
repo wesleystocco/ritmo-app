@@ -13,6 +13,7 @@ import Feed from './screens/Feed.jsx'
 import Amigo from './screens/Amigo.jsx'
 import Estudos from './screens/Estudos.jsx'
 import Cigarros from './screens/Cigarros.jsx'
+import Contadores from './screens/Contadores.jsx'
 import Sons from './screens/Sons.jsx'
 import Lista from './screens/Lista.jsx'
 import SheetHost from './components/Sheets.jsx'
@@ -24,9 +25,9 @@ import { iniciarSync, useConta } from './sync.js'
 import { iniciarMundo } from './mundo.js'
 
 const TABS = [['hoje', 'Hoje', 'sun'], ['feed', 'Feed', 'feed'], ['amigo', 'Amigo', 'chat'], ['lista', 'Lista', 'list'], ['foco', 'Foco', 'target'], ['voce', 'Você', 'user']]
-const SUB = { rotinas: 'Rotinas', jornada: 'Jornada', estudos: 'Estudos', cigarros: 'Cigarros', sons: 'Sons' }
+const SUB = { rotinas: 'Rotinas', jornada: 'Jornada', estudos: 'Estudos', cigarros: 'Cigarros', sons: 'Sons', contadores: 'Contadores' }
 // no computador essas páginas ficam direto no menu lateral
-const FERRAMENTAS = [['estudos', 'Estudos', 'book'], ['cigarros', 'Cigarros', 'cig'], ['sons', 'Sons', 'headphones'], ['rotinas', 'Rotinas', 'repeat'], ['jornada', 'Jornada', 'map']]
+const FERRAMENTAS = [['estudos', 'Estudos', 'book'], ['contadores', 'Contadores', 'drop'], ['sons', 'Sons', 'headphones'], ['rotinas', 'Rotinas', 'repeat'], ['jornada', 'Jornada', 'map']]
 
 function Pin({ p }) {
   const [, force] = useState(0)
@@ -95,7 +96,7 @@ export default function App() {
     try { p ? navigator.setAppBadge?.(1) : navigator.clearAppBadge?.() } catch (e) {}
   }, [s.notif.pending])
 
-  const Screen = { hoje: Hoje, rotinas: Rotinas, foco: Foco, jornada: Jornada, voce: Voce, feed: Feed, amigo: Amigo, estudos: Estudos, cigarros: Cigarros, sons: Sons, lista: Lista }[ui.tab] || Hoje
+  const Screen = { hoje: Hoje, rotinas: Rotinas, foco: Foco, jornada: Jornada, voce: Voce, feed: Feed, amigo: Amigo, estudos: Estudos, cigarros: Cigarros, contadores: Contadores, sons: Sons, lista: Lista }[ui.tab] || Hoje
   const modo = ui.tab === 'feed' ? ' full' : ui.tab === 'amigo' ? ' chatmode' : ''
   const tabOn = SUB[ui.tab] ? (ui.back || 'hoje') : ui.tab
   const lv = level(s.xpTotal)

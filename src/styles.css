@@ -506,3 +506,44 @@ h1{font-size:31px}
 .desc.sm p{font-size:12.5px;line-height:1.4}
 .desc.sm{margin-top:8px}
 .prog-click{cursor:pointer}
+
+/* v7: como você aprende + contadores */
+.confs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.confs .btn{flex:1;min-width:96px}
+.cartao{padding:18px;border-radius:18px;background:var(--bg);border:1px solid var(--line);margin-top:8px}
+.cartao h2{overflow-wrap:anywhere}
+.svideo{position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000}
+.svideo.vert{aspect-ratio:9/16;max-height:62vh;width:auto;margin:0 auto}
+.svideo iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.leitura p{line-height:1.6;margin:8px 0 0}
+.leitura ul{margin:8px 0 0;padding-left:20px;line-height:1.55}
+.exemplo{padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+.metodo{display:flex;gap:12px;align-items:center;text-align:left;width:100%;padding:14px;border-radius:18px;background:var(--bg);border:1px solid var(--line);color:var(--ink)}
+.metodo.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.metodo b{display:block;font-family:var(--display);font-size:17px}
+.metodo .small{display:block;margin-top:2px}
+.apr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.apr-grid>div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.apr-grid b{font-family:var(--display);font-size:19px;line-height:1.15}
+textarea.in{resize:vertical;min-height:120px;line-height:1.5;font-family:inherit}
+.hero-ct{background:linear-gradient(140deg,#2F8FBF,#4F6FA8)}
+.ct-info{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:var(--ink);display:flex;flex-direction:column}
+.ct-info b{font-family:var(--display);font-size:18px}
+.ct-plus{display:flex;align-items:center;gap:4px;border:0;border-radius:999px;padding:10px 14px;background:var(--acc);color:var(--acc-ink);font-weight:700;font-size:13px;flex:none}
+.ct-plus:active,.ct-mini-plus:active{transform:scale(.92)}
+.ct-bars{display:flex;align-items:flex-end;gap:5px;height:30px}
+.ct-bars i{width:12px;border-radius:4px;background:var(--line)}
+.ct-bars i.hj{background:var(--acc)}
+.modelos{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.modelos button{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--line);color:var(--ink);font-weight:600;font-size:14px;text-align:left}
+.ct-hoje{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.ct-hoje::-webkit-scrollbar{display:none}
+.ct-mini{display:flex;align-items:center;gap:4px;flex:none;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 4px 4px 12px}
+.ct-mini.more{padding:10px;color:var(--muted)}
+.ct-mini-info{display:flex;align-items:center;gap:6px;background:none;border:0;color:var(--ink);padding:0}
+.ct-mini-info span{display:flex;flex-direction:column;gap:3px;font-size:14px}
+.ct-mini-info i{display:block;height:3px;border-radius:3px;background:var(--acc);min-width:2px}
+.ct-mini-plus{width:32px;height:32px;border-radius:50%;border:0;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center}
+.ct-add{display:flex;align-items:center;gap:8px;width:100%;padding:12px 14px;border-radius:14px;border:1px dashed var(--line);background:none;color:var(--muted);font-weight:600}
+.contador .btn.sm{flex:none;white-space:nowrap}
+.attr.apr{grid-template-columns:110px 1fr auto}.attr.apr b{white-space:nowrap}

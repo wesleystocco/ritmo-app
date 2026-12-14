@@ -5,6 +5,7 @@
 import { getState, update, uid } from './store.js'
 import { tasteScore } from './brain.js'
 import { mundo } from './mundo.js'
+import { lembranca } from './aprendizagem.js'
 import { candidates } from './engine.js'
 import { pedirIA } from './companion.js'
 import { temasAprender, categorias, sortearPerguntas, buscaEstudo, relevante } from './learn.js'
@@ -96,7 +97,9 @@ export async function montarFeed() {
   const doMaterial = s.estudos.materias.flatMap(m => {
     const dias = m.prova ? Math.max(0, (new Date(m.prova) - Date.now()) / 86400e3) : 30
     const n = dias <= 3 ? 4 : dias <= 7 ? 3 : 2
-    return (m.perguntas || []).filter(p => !feitas.has(p.id)).sort(() => Math.random() - 0.5).slice(0, n)
+    // repetição espaçada pessoal: o que está esfriando na memória volta primeiro; depois as novas
+    return (m.perguntas || []).map(p => ({ p, r: lembranca(s, p.id) })).filter(x => x.r == null ? !feitas.has(x.p.id) : x.r < 0.8)
+      .map(x => ({ ...x, k: (x.r ?? 0.6) + Math.random() * 0.1 })).sort((a, b) => a.k - b.k).slice(0, n).map(x => x.p)
       .map(p => ({ id: 'q' + uid(), tipo: 'quiz', qid: p.id, mid: m.id, material: true, topico: m.nome, titulo: p.q, opcoes: p.opcoes, certa: p.certa, exp: p.exp, estudo: true, pt: true }))
   })
   const quiz = [...misturar([doMaterial]), ...sortearPerguntas(categorias(temas), s.feed.quizFeitos || [], 8).map(p => ({ id: 'q' + uid(), tipo: 'quiz', qid: p.id, topico: { ingles: 'Inglês', js: 'JavaScript', react: 'React', sql: 'SQL', css: 'CSS', git: 'Git', design: 'Design', python: 'Python', produtividade: 'Produtividade' }[p.cat] || p.cat, titulo: p.q, opcoes: p.o, certa: p.c, exp: p.e, estudo: true }))]

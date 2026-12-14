@@ -1,6 +1,7 @@
 /* IA do RITMO (Vercel Function). Usa o AI Gateway da Vercel com o token
    OIDC do próprio projeto: não existe chave para vazar no app.
-   Modos: chat (amigo), aula (micro-aula do feed), estudo (plano a partir do PDF). */
+   Modos: chat (amigo), aula (micro-aula do feed), estudo (plano a partir do PDF),
+   explicar (explicação de um tópico adaptada a como a pessoa aprende). */
 const MODEL = 'anthropic/claude-haiku-5.5'
 const GW = 'https://ai-gateway.vercel.sh/v1/chat/completions'
 
@@ -25,7 +26,9 @@ Desafios que ela quer cuidar: ${clip((p.desafios || []).join(', '), 200) || 'nen
 O que você já sabe dela (memória): ${clip((b.fatos || []).join('; '), 900) || 'nada ainda'}.
 Agora: ${clip(c.hora, 10)}. Humor de hoje: ${c.humor || '?'}/5. Energia: ${c.energia || '?'}. Cigarros hoje: ${c.cigs ?? '?'} (ontem ${c.cigsOntem ?? '?'}). Próxima missão sugerida pelo app: ${clip(c.missao, 120) || 'nenhuma'}. Tarefas abertas: ${clip(c.tarefas, 300) || 'nenhuma'}.
 Clima: ${clip(c.clima, 80) || '?'}.${c.feriado ? ' Hoje é feriado: ' + clip(c.feriado, 60) + '.' : ''}
-Padrões que o app descobriu nos dados dela (use com delicadeza, quando fizer sentido): ${clip(c.descobertas, 700) || 'ainda poucos dados'}.
+Padrões que o app descobriu nos dados dela (use com delicadeza, quando fizer sentido): ${clip(c.descobertas, 900) || 'ainda poucos dados'}.
+Como ela aprende melhor (medido pelo app; se ela pedir ajuda para estudar, explique desse jeito): ${clip(c.aprende, 300) || 'ainda não se sabe'}.
+Contadores de hoje: ${clip(c.contadores, 400) || 'nenhum'}. Nunca julgue números ruins; celebre os bons.
 
 Como agir:
 - Seja um amigo que incentiva, nunca um chefe. Zero pressão, zero culpa, zero sermão. "Hoje não" é resposta válida.
@@ -87,6 +90,19 @@ Responda SOMENTE com JSON: {"titulo":"chamativo, até 60 caracteres","gancho":"1
       if (!j) throw new Error('resposta inválida')
       return res.status(200).json(j)
     }
+    if (b.modo === 'explicar') {
+      const sys = `Você é um professor particular, em português do Brasil, explicando para alguém com TDAH que quer entender de verdade (não decorar).
+Responda SOMENTE com JSON: {"titulo":"até 60 caracteres","texto":"explicação clara em 120 a 180 palavras, frases curtas, do mais simples para o mais complexo","exemplo":"um exemplo concreto do dia a dia, se possível ligado aos gostos da pessoa","pontos":["3 ideias-chave curtas"]}
+Adapte o jeito de explicar ao que se sabe sobre como a pessoa aprende.`
+      const user = `Tema: ${clip(b.tema, 120)} (matéria: ${clip(b.materia, 80)}).
+Do material da pessoa: ${clip(b.resumo, 900)}
+Conceitos do material: ${clip((b.conceitos || []).map(c => c.termo + ': ' + c.def).join(' | '), 1200)}
+Área: ${clip(b.area, 80) || '?'}. Gosta de: ${clip((b.gostos || []).join(', '), 200) || '?'}.
+Como ela aprende melhor (medido pelo app): ${clip(b.aprende, 300) || 'ainda não se sabe'}.`
+      const j = json(await gateway(req, [{ role: 'system', content: sys }, { role: 'user', content: user }], 900))
+      if (!j) throw new Error('resposta inválida')
+      return res.status(200).json(j)
+    }
     if (b.modo === 'estudo') {
       const sys = `Você é um professor particular que organiza estudos para alguém com TDAH, em português do Brasil.
 Você recebe o conteúdo de um material de aula (texto extraído de PDF, Word, planilha, ou fotos/prints de slides e do quadro).
@@ -98,7 +114,7 @@ Responda SOMENTE com JSON válido:
 "perguntas":[{"q":"pergunta de fixação sobre o conteúdo","opcoes":["a","b","c"],"certa":0,"exp":"por que essa é a certa, 1 frase"}],
 "dica":"uma dica curta de como estudar esse conteúdo"}
 Regras: 4 a 8 conceitos; 3 a 7 tópicos com 2 a 4 etapas de 5 a 25 min (primeira etapa bem fácil); 6 a 10 perguntas variadas (não só decoreba), com a posição da certa variando.`
-      const texto = `Arquivo: ${clip(b.nome, 100)} (${clip(b.tipo, 20) || 'texto'})\nDias até a prova/entrega: ${b.dias || 'não informado'}\nÁrea da pessoa: ${clip(b.area, 80) || '?'}\nConteúdo:\n${clip(b.texto, 16000) || '(sem texto: veja as imagens)'}`
+      const texto = `Arquivo: ${clip(b.nome, 100)} (${clip(b.tipo, 20) || 'texto'})\nDias até a prova/entrega: ${b.dias || 'não informado'}\nÁrea da pessoa: ${clip(b.area, 80) || '?'}\nComo a pessoa aprende melhor (medido pelo app; adapte as etapas a isso): ${clip(b.aprende, 300) || 'ainda não se sabe'}\nConteúdo:\n${clip(b.texto, 16000) || '(sem texto: veja as imagens)'}`
       const imgs = (Array.isArray(b.imagens) ? b.imagens : []).filter(u => typeof u === 'string' && u.startsWith('data:image/') && u.length < 1_500_000).slice(0, 3)
       const content = imgs.length ? [{ type: 'text', text: texto }, ...imgs.map(url => ({ type: 'image_url', image_url: { url } }))] : texto
       const j = json(await gateway(req, [{ role: 'system', content: sys }, { role: 'user', content }], 3500))
