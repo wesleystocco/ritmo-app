@@ -484,3 +484,14 @@ h1{font-size:31px}
 .prog-attr{display:grid;grid-template-columns:96px 1fr 34px;gap:10px;align-items:center}
 .prog-attr+.prog-attr{margin-top:7px}
 .prog-attr .small:last-child{text-align:right}
+
+/* textos longos não saem da caixa (gostos, assuntos, jogo, música, área) */
+.stat{min-width:0;overflow-wrap:anywhere}
+.stat b.sm{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}
+.chips button,.chip{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.3}
+.card,.li .t,.li .s,.wish{overflow-wrap:anywhere}
+.gostos{display:grid;border:1px solid var(--line);border-radius:16px;background:var(--bg)}
+.gostos>div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start;padding:11px 14px;font-size:14px}
+.gostos>div+div{border-top:1px solid var(--line)}
+.gostos span{display:inline-flex;align-items:center;gap:6px}
+.gostos b{font-weight:600;overflow-wrap:anywhere}

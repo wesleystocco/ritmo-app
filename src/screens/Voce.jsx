@@ -60,10 +60,10 @@ export default function Voce({ s }) {
         <div className="row between"><h3>Seus gostos</h3><button className="link" onClick={() => openSheet('sobre')}>Editar</button></div>
         <p className="small muted" style={{ margin: '4px 0 10px' }}>Alimentam o Feed e as conversas com {s.amigo.nome || 'seu amigo'}.</p>
         <div className="chips">{s.sobre.interesses.length ? s.sobre.interesses.slice(0, 14).map(i => <button key={i} className="on">{i}</button>) : <button onClick={() => openSheet('sobre')}>Escolher assuntos</button>}</div>
-        <div className="grid3 mt-s small">
-          <div className="stat"><Icon n="game" s={18} /><span className="muted"> Jogo</span><br /><b className="sm">{s.sobre.jogo || '—'}</b></div>
-          <div className="stat"><Icon n="music" s={18} /><span className="muted"> Música</span><br /><b className="sm">{s.sobre.musica || '—'}</b></div>
-          <div className="stat"><Icon n="book" s={18} /><span className="muted"> Área</span><br /><b className="sm">{s.sobre.area || '—'}</b></div>
+        <div className="gostos mt-s">
+          {[['game', 'Jogo', s.sobre.jogo], ['music', 'Música', s.sobre.musica], ['book', 'Área', s.sobre.area]].map(([ic, n, v]) => (
+            <div key={n}><span className="muted"><Icon n={ic} s={17} />{n}</span><b>{v || '—'}</b></div>
+          ))}
         </div>
       </div>
       <Install />
