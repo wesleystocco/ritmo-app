@@ -129,10 +129,19 @@ let state = load()
 const subs = new Set()
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)) } catch (e) { /* sem armazenamento: segue em memória */ } }
 export const getState = () => state
+let aoMudar = null
+export const quandoMudar = f => { aoMudar = f }
 export function update(fn) {
   const next = structuredClone(state)
   fn(next)
   state = next; save(); subs.forEach(f => f())
+  aoMudar?.()
+}
+/* troca o estado inteiro (dados vindos da conta), sem disparar novo envio */
+export function substituir(novo) {
+  const s = migrate(structuredClone(novo))
+  if (s.day !== dayKey()) rolloverDraft(s)
+  state = s; save(); subs.forEach(f => f())
 }
 export function resetAll() { state = migrate(seed()); save(); subs.forEach(f => f()) }
 const subscribe = f => { subs.add(f); return () => subs.delete(f) }

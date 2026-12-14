@@ -18,9 +18,14 @@ import Lista from './screens/Lista.jsx'
 import SheetHost from './components/Sheets.jsx'
 import Icon from './icons.jsx'
 import './install.js'
+import Progresso from './components/Progresso.jsx'
+import { StatusConta } from './components/Conta.jsx'
+import { iniciarSync, useConta } from './sync.js'
 
 const TABS = [['hoje', 'Hoje', 'sun'], ['feed', 'Feed', 'feed'], ['amigo', 'Amigo', 'chat'], ['lista', 'Lista', 'list'], ['foco', 'Foco', 'target'], ['voce', 'Você', 'user']]
 const SUB = { rotinas: 'Rotinas', jornada: 'Jornada', estudos: 'Estudos', cigarros: 'Cigarros', sons: 'Sons' }
+// no computador essas páginas ficam direto no menu lateral
+const FERRAMENTAS = [['estudos', 'Estudos', 'book'], ['cigarros', 'Cigarros', 'cig'], ['sons', 'Sons', 'headphones'], ['rotinas', 'Rotinas', 'repeat'], ['jornada', 'Jornada', 'map']]
 
 function Pin({ p }) {
   const [, force] = useState(0)
@@ -50,6 +55,7 @@ export default function App() {
   useEffect(() => {
     if (!s.perfil.onboarded) openSheet('onboarding')
     registerSW()
+    iniciarSync()
     // botões tocados na notificação do sistema chegam aqui
     const act = (acao, id) => {
       if (acao === 'comecar' && id) startMission(id, { canal: 'notif' })
@@ -91,27 +97,47 @@ export default function App() {
   const modo = ui.tab === 'feed' ? ' full' : ui.tab === 'amigo' ? ' chatmode' : ''
   const tabOn = SUB[ui.tab] ? (ui.back || 'hoje') : ui.tab
   const lv = level(s.xpTotal)
+  const { conta } = useConta()
+  const comRail = !['feed', 'amigo'].includes(ui.tab)
   return (
     <div className="stage" style={themeStyle(theme, s.prefs)}>
-      <div className={'phone' + (s.prefs.calmo ? ' calm' : '')} style={{ fontFamily: theme.id === 'papel' ? 'var(--display)' : undefined }}>
+      <div className={'phone' + (s.prefs.calmo ? ' calm' : '') + (comRail ? ' com-rail' : '')} style={{ fontFamily: theme.id === 'papel' ? 'var(--display)' : undefined }}>
         <main className={'screen' + modo} id="screen">
           {s.notif.pending && ui.tab !== 'feed' && <Pin p={s.notif.pending} />}
-          {SUB[ui.tab] && <button className="back" onClick={() => setTab(ui.back || 'hoje')}><Icon n="left" s={20} w={2.2} />{ui.back === 'foco' ? 'Foco' : ui.back === 'voce' ? 'Você' : 'Hoje'}</button>}
+          {SUB[ui.tab] && <button className="back so-cel" onClick={() => setTab(ui.back || 'hoje')}><Icon n="left" s={20} w={2.2} />{ui.back === 'foco' ? 'Foco' : ui.back === 'voce' ? 'Você' : 'Hoje'}</button>}
           <Screen s={s} />
         </main>
         {['hoje', 'foco', 'rotinas'].includes(ui.tab) && !(ui.tab === 'foco' && s.focus) && (
-          <div className="sos">
+          <div className="sos so-cel">
             <button className="a" onClick={() => openSheet('naoSei')}><Icon n="compass" s={17} w={2.1} />Não sei o que fazer</button>
             <button className="b" onClick={() => openSheet('travei')}><Icon n="sos" s={17} w={2.1} />Travei</button>
           </div>
         )}
-        <nav className="tabs">
+        <nav className="tabs" aria-label="Menu principal">
+          <div className="marca so-pc"><img src="/icon.svg" alt="" width="34" height="34" /><b>RITMO</b></div>
           {TABS.map(([k, n, ic]) => (
             <button key={k} className={'tab' + (tabOn === k ? ' on' : '')} onClick={() => setTab(k)} aria-current={tabOn === k}>
               <span className="tab-ic"><Icon n={ic} s={23} w={tabOn === k ? 2.2 : 1.8} /></span>{k === 'foco' && s.focus && <span className="pip" />}{k === 'amigo' && s.amigo.digitando && <span className="pip" />}{n}
             </button>
           ))}
+          <div className="so-pc side-extra">
+            <span className="side-t">Ferramentas</span>
+            {FERRAMENTAS.map(([k, n, ic]) => (
+              <button key={k} className={'tab' + (ui.tab === k ? ' on' : '')} onClick={() => setTab(k, 'hoje')} aria-current={ui.tab === k}>
+                <span className="tab-ic"><Icon n={ic} s={21} w={ui.tab === k ? 2.2 : 1.8} /></span>{n}
+              </button>
+            ))}
+            <div className="side-sos">
+              <button onClick={() => openSheet('naoSei')}><Icon n="compass" s={16} w={2.1} />Não sei o que fazer</button>
+              <button className="b" onClick={() => openSheet('travei')}><Icon n="sos" s={16} w={2.1} />Travei</button>
+            </div>
+            <button className="side-conta" onClick={() => openSheet('conta')}>
+              <span className="conta-av">{conta ? conta.usuario.slice(0, 1).toUpperCase() : <Icon n="user" s={16} />}</span>
+              <span><b>{conta ? conta.usuario : 'Entrar ou criar conta'}</b><StatusConta compacto /></span>
+            </button>
+          </div>
         </nav>
+        {comRail && <aside className="rail so-pc" aria-label="Seu progresso"><Progresso s={s} /></aside>}
         <SheetHost s={s} sheet={ui.sheet} lv={lv} />
         <div className="toasts">
           {ui.toasts.map(t => (

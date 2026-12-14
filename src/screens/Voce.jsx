@@ -7,6 +7,8 @@ import { permState, askPermission, tick } from '../notify.js'
 import Icon from '../icons.jsx'
 import { useInstall } from '../components/Extras.jsx'
 import { setTab } from '../store.js'
+import { useConta } from '../sync.js'
+import { StatusConta } from '../components/Conta.jsx'
 
 /* Desenho da rede: cada linha é um peso real; mais forte = mais opaca. */
 function NeuralArt({ L }) {
@@ -32,13 +34,20 @@ export default function Voce({ s }) {
   const ins = insights(s, baseCtx(s))
   const P = (k, v) => update(d => { d.prefs[k] = v })
   const conf = Math.round(ins.confianca * 100)
+  const { conta } = useConta()
   return (
     <>
       <span className="eyebrow">Você</span>
       <h1 style={{ marginTop: 6 }}>{s.perfil.nome || 'Seu perfil'}</h1>
       {s.perfil.porque && <p className="muted" style={{ margin: '6px 0 0' }}>Seu porquê: {s.perfil.porque}</p>}
 
-      <div className="card mt">
+      <button className="card mt conta-card" onClick={() => openSheet('conta')}>
+        <span className="tile-ic sm t-blue"><Icon n="user" s={18} /></span>
+        <span style={{ flex: 1, textAlign: 'left' }}><b>{conta ? 'Conta: ' + conta.usuario : 'Usar no celular e no computador'}</b><br /><StatusConta />{!conta && <span className="small muted"> · crie uma conta para sincronizar</span>}</span>
+        <Icon n="right" s={16} className="muted" />
+      </button>
+
+      <div className="card mt-s">
         <div className="row between"><h3>Seus desafios</h3><button className="link" onClick={() => openSheet('onboarding', { step: 1 })}>Editar perfil</button></div>
         <p className="small muted" style={{ margin: '4px 0 10px' }}>Cada um vira um botão no "Travei", com ajuda feita para ele.</p>
         <div className="chips">

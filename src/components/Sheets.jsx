@@ -10,6 +10,7 @@ import { HumorIA, Memoria, Avatar } from '../screens/Amigo.jsx'
 import { CigConfig } from '../screens/Cigarros.jsx'
 import { Instalar, Sobre, INTERESSES } from './Extras.jsx'
 import { HUMORES_IA } from '../companion.js'
+import Conta from './Conta.jsx'
 
 const fmt = sec => Math.floor(sec / 60) + ':' + String(Math.max(0, sec) % 60).padStart(2, '0')
 const Seg = ({ value, opts, onChange }) => <div className="seg">{opts.map(([v, n]) => <button key={v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>{n}</button>)}</div>
@@ -58,7 +59,8 @@ function Onboarding({ s, step: st0 = 0 }) {
     <>
       <h1 className="pop" style={{ marginTop: 26 }}>Oi. Eu sou o RITMO.</h1>
       <p className="muted" style={{ fontSize: 16 }}>Eu respondo uma pergunta, a qualquer hora: <b>"o que eu faço agora?"</b>. Uma missão por vez. Começar vale mais que terminar, e dia ruim não zera nada.</p>
-      <p className="muted" style={{ fontSize: 16 }}>Ninguém é igual. Vou aprender com você: horários, tom de mensagem, tamanho de tarefa. Tudo fica só no seu aparelho.</p>
+      <p className="muted" style={{ fontSize: 16 }}>Ninguém é igual. Vou aprender com você: horários, tom de mensagem, tamanho de tarefa. Tudo fica no seu aparelho, e se você quiser, numa conta para usar também no computador.</p>
+      <button className="btn soft full mt" onClick={() => openSheet('conta')}><Icon n="user" s={18} />Já tenho conta: entrar</button>
     </>,
     <>
       <h2 style={{ marginTop: 20 }}>Como posso te chamar?</h2>
@@ -504,7 +506,7 @@ const MAP = {
   rotina: [RotinaRun, true], rotinaForm: [RotinaForm, true], fimFoco: [FimFoco], parei: [Parei],
   naoSei: [NaoSei], travei: [Travei], respirar: [Respirar, true], feed: [Feed, true], feedDone: [FeedDone], urge: [Urge, true],
   revisao: [Revisao, true], recompensa: [Recompensa], apagar: [Apagar],
-  humorIA: [HumorIA, true], memoria: [Memoria], cigConfig: [CigConfig, true], instalar: [Instalar], sobre: [Sobre, true],
+  humorIA: [HumorIA, true], memoria: [Memoria], cigConfig: [CigConfig, true], instalar: [Instalar], sobre: [Sobre, true], conta: [Conta, true],
 }
 export default function SheetHost({ s, sheet }) {
   if (!sheet) return null

@@ -97,6 +97,16 @@ export default function Feed({ s }) {
   const [itens, setItens] = useState(memo)
   const [carregando, setCarregando] = useState(!memo)
   const box = useRef(null), vis = useRef({}), visto = useRef(new Set())
+  // no computador: setas, J/K ou PageUp/PageDown passam os vídeos
+  useEffect(() => {
+    const k = e => {
+      if (/input|textarea/i.test(e.target.tagName) || !box.current || document.querySelector('.sheet')) return
+      const d = ['ArrowDown', 'j', 'J', 'PageDown'].includes(e.key) ? 1 : ['ArrowUp', 'k', 'K', 'PageUp'].includes(e.key) ? -1 : 0
+      if (!d) return
+      e.preventDefault(); box.current.scrollBy({ top: d * box.current.clientHeight, behavior: 'smooth' })
+    }
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+  }, [])
   const [ativo, setAtivo] = useState(null)
   const carregar = async () => { setCarregando(true); try { memo = await montarFeed() } catch (e) { memo = [] } setItens(memo); setCarregando(false); box.current?.scrollTo({ top: 0 }) }
   useEffect(() => { if (!memo) carregar() }, [])
