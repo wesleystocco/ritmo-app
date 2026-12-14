@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "RITMO — foco, hábitos e um amigo",
+  "short_name": "RITMO",
+  "description": "Uma missão por vez, um amigo que te incentiva e um feed que te ensina.",
+  "start_url": "/?origem=app",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#0E0F1F",
+  "theme_color": "#0E0F1F",
+  "lang": "pt-BR",
+  "categories": ["productivity", "health", "education", "lifestyle"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Conversar com o amigo", "short_name": "Amigo", "url": "/?aba=amigo", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Lista do que quero fazer", "short_name": "Lista", "url": "/?aba=lista", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Feed", "short_name": "Feed", "url": "/?aba=feed", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Contar cigarro", "short_name": "+1 cigarro", "url": "/?aba=cigarros", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
