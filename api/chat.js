@@ -1,5 +1,5 @@
-/* IA do RITMO (Vercel Function). Usa o AI Gateway da Vercel com o token
-   OIDC do próprio projeto: não existe chave para vazar no app.
+/* IA do RITMO (Vercel Function). As chaves ficam só no servidor (variáveis de
+   ambiente da Vercel): nada vaza para o app. Funciona de graça com Gemini ou Groq.
    Modos: chat (amigo), aula (micro-aula do feed), estudo (plano a partir do PDF),
    explicar (explicação de um tópico adaptada a como a pessoa aprende). */
 const MODEL = 'anthropic/claude-haiku-5.5'
@@ -48,20 +48,51 @@ async function chamar(url, token, model, messages, max) {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ model, messages, max_tokens: max, temperature: 0.8 }),
+    signal: AbortSignal.timeout(80000),
   })
   if (!r.ok) throw new Error(`${new URL(url).host} ${r.status}: ${clip(await r.text(), 300)}`)
   const j = await r.json()
   return j.choices?.[0]?.message?.content || ''
 }
-/* 1º: AI Gateway da Vercel (token OIDC do projeto, sem chave no código).
-   2º (opcional): qualquer API compatível com OpenAI configurada por variáveis
-   de ambiente: AI_API_KEY + AI_BASE_URL + AI_MODEL (ex.: Groq ou Gemini). */
+
+/* Provedores, na ordem em que são tentados:
+   1. Google Gemini, GRATUITO (chave em aistudio.google.com, sem cartão): GEMINI_API_KEY
+   2. Groq, GRATUITO (chave em console.groq.com, sem cartão): GROQ_API_KEY
+   3. Qualquer API compatível com OpenAI: AI_API_KEY + AI_BASE_URL (+ AI_MODEL)
+   4. AI Gateway da Vercel (pago depois dos créditos; exige cartão cadastrado)
+   O modelo é descoberto sozinho na lista do provedor, então não quebra quando
+   um modelo novo substitui o antigo. */
+const modelos = {}
+async function escolherModelo(base, chave, preferir, padrao) {
+  if (modelos[base]) return modelos[base]
+  try {
+    const r = await fetch(base + '/models', { headers: { Authorization: `Bearer ${chave}` }, signal: AbortSignal.timeout(6000) })
+    const ids = ((await r.json()).data || []).map(m => String(m.id).replace(/^models\//, ''))
+    for (const re of preferir) { const ok = ids.filter(id => re.test(id)).sort().reverse()[0]; if (ok) return (modelos[base] = ok) }
+  } catch (e) { /* usa o padrão */ }
+  return (modelos[base] = padrao)
+}
+function provedores(req) {
+  const env = process.env, l = []
+  const gem = env.GEMINI_API_KEY || (/^AIza/.test(env.AI_API_KEY || '') ? env.AI_API_KEY : '')
+  if (gem) l.push({ nome: 'gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', chave: gem, folga: true,
+    modelo: () => env.GEMINI_MODEL || escolherModelo('https://generativelanguage.googleapis.com/v1beta/openai', gem, [/^gemini-\d+(\.\d+)?-flash$/, /^gemini-flash-latest$/, /^gemini-[\d.]+-flash(?!.*(image|tts|live|audio|embed))/], 'gemini-2.5-flash') })
+  const groq = env.GROQ_API_KEY || (/^gsk_/.test(env.AI_API_KEY || '') ? env.AI_API_KEY : '')
+  if (groq) l.push({ nome: 'groq', base: 'https://api.groq.com/openai/v1', chave: groq,
+    modelo: () => env.GROQ_MODEL || escolherModelo('https://api.groq.com/openai/v1', groq, [/^llama-3\.3-70b-versatile$/, /^openai\/gpt-oss-120b$/, /^meta-llama\/llama-4-maverick/, /^llama.*70b/], 'llama-3.3-70b-versatile') })
+  if (env.AI_API_KEY && env.AI_BASE_URL) l.push({ nome: 'custom', base: env.AI_BASE_URL.replace(/\/$/, ''), chave: env.AI_API_KEY, modelo: () => env.AI_MODEL || 'llama-3.3-70b-versatile' })
+  const token = req.headers['x-vercel-oidc-token'] || env.VERCEL_OIDC_TOKEN || env.AI_GATEWAY_API_KEY
+  if (token) l.push({ nome: 'vercel', url: GW, chave: token, modelo: () => MODEL })
+  return l
+}
+const temImagem = messages => messages.some(m => Array.isArray(m.content))
 async function gateway(req, messages, max = 500) {
   const erros = []
-  const token = req.headers['x-vercel-oidc-token'] || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY
-  if (token) { try { return await chamar(GW, token, MODEL, messages, max) } catch (e) { erros.push(e.message) } }
-  if (process.env.AI_API_KEY && process.env.AI_BASE_URL) {
-    try { return await chamar(process.env.AI_BASE_URL.replace(/\/$/, '') + '/chat/completions', process.env.AI_API_KEY, process.env.AI_MODEL || 'llama-3.3-70b-versatile', messages, max) } catch (e) { erros.push(e.message) }
+  for (const p of provedores(req)) {
+    // a Groq gratuita não lê imagens: manda só o texto
+    const msgs = p.nome === 'groq' && temImagem(messages) ? messages.map(m => Array.isArray(m.content) ? { ...m, content: m.content.filter(c => c.type === 'text').map(c => c.text).join('\n') } : m) : messages
+    try { return await chamar(p.url || p.base + '/chat/completions', p.chave, await p.modelo(), msgs, p.folga ? max * 3 + 1024 : max) } // Gemini "pensa" antes de responder: precisa de folga
+    catch (e) { erros.push(e.message) }
   }
   throw new Error(erros.join(' | ') || 'nenhuma IA configurada')
 }
