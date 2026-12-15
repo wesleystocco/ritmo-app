@@ -624,3 +624,32 @@ textarea.in{resize:vertical;min-height:120px;line-height:1.5;font-family:inherit
   .pn-val{font-size:17px}
   .pn-nome{font-size:12px}
 }
+/* contadores do painel: cards largos empilhados */
+.md-lista{display:flex;flex-direction:column;gap:8px}
+.md-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 12px 8px;cursor:pointer;transition:border-color .15s}
+.md-card:hover,.md-card.on{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.md-card.ruim{border-color:color-mix(in srgb,var(--bad) 60%,var(--line))}
+.md-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.md-topo{display:flex;align-items:center;gap:10px}
+.md-ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--text)}
+.md-txt{flex:1;min-width:0}
+.md-nome{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-val{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.md-val b{font-size:18px}
+.md-val .muted{font-size:12px}
+.md-bts{display:flex;gap:6px;flex:none}
+.md-bts .iconbtn{width:34px;height:34px}
+.md-bts .iconbtn:disabled{opacity:.35}
+.md-mais{background:var(--accent)!important;color:#fff!important}
+.md-corpo{display:flex;align-items:flex-end;gap:10px;margin-top:4px}
+.md-info{flex:1;min-width:0}
+.md-st{margin:0;font-size:12.5px;line-height:1.3}
+.md-st.ruim{color:var(--bad)}
+.md-st.bom{color:var(--good,#34d399)}
+.md-st.atencao{color:#fbbf24}
+.md-ontem{margin:3px 0 0;font-size:11.5px;color:var(--muted)}
+.md-graf{width:132px;height:58px;flex:none;display:block}
+.md-dia{font-size:7.5px;fill:var(--muted)}
+.md-dia.hoje{fill:var(--text);font-weight:700}
+.md-det{margin-top:6px}
+@media (max-width:360px){.md-graf{width:108px}}

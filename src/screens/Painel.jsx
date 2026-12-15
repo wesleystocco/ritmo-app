@@ -4,8 +4,9 @@
 import { useState } from 'react'
 import { update, log, toast, setTab, openSheet, closeSheet, ENERGY, level, levelName } from '../store.js'
 import { ATALHOS, PAINEL_MAX, moverPainel, tiraPainel } from '../painel.js'
-import { fmt, totalDia, direcao, MODELOS, novoContador } from '../contadores.js'
+import { fmt, totalDia, direcao, serie, MODELOS, novoContador } from '../contadores.js'
 import { cigsDia, focusLeft } from '../engine.js'
+import { dayKey } from '../store.js'
 import { pendentes } from '../aprendizagem.js'
 import { mundo } from '../mundo.js'
 import { proximoAgendado, iniciarPomodoro, DIAS } from '../pomodoro.js'
@@ -20,6 +21,77 @@ const curto = (c, v) => { const t = fmt(c, v); return t.replace(/ (páginas?|por
 const mmss = ms => { const t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') }
 const vencidas = s => s.estudos.materias.reduce((a, m) => a + pendentes(s, m).length, 0)
 const fumouHoje = () => update(d => { d.cig.logs.push(Date.now()); log(d, 'cigarro') })
+
+/* ---------- contadores: cards largos, um embaixo do outro, com 7 dias e a meta ---------- */
+const ehMedidor = id => id === 'cig' || id.startsWith('ct:')
+const LETRA = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S']
+function dadosMedidor(s, id) {
+  if (id === 'cig') {
+    const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); const k = dayKey(d); return { k, v: cigsDia(s, k), wd: d.getDay() } })
+    const un = s.cig.tipo === 'vape' ? 'vape' : 'cig.'
+    return { nome: s.cig.tipo === 'vape' ? 'Vape' : 'Cigarros', ic: 'lu:Cigarette', dir: 'menos', meta: s.cig.meta || 0, dias, f: v => v + ' ' + un,
+      mais: () => { fumouHoje(); toast(`Anotado. ${cigsDia(s) + 1} hoje.`) },
+      menos: () => update(d => { const i = d.cig.logs.findLastIndex(t => dayKey(new Date(t)) === d.day); if (i >= 0) d.cig.logs.splice(i, 1) }) }
+  }
+  const c = s.contadores.find(x => 'ct:' + x.id === id); if (!c) return null
+  const dias = serie(c, 7).map(x => ({ ...x, wd: new Date(x.k + 'T12:00').getDay() }))
+  return { nome: c.nome, ic: c.ic, dir: direcao(s, c).dir, meta: c.meta || 0, dias, f: v => fmt(c, v), passo: fmt(c, c.passo),
+    mais: () => somar(c.id, c.passo), menos: () => somar(c.id, -1) }
+}
+function Grafico({ m }) {
+  const vals = m.dias.map(d => d.v), top = Math.max(1, m.meta, ...vals) * 1.12, W = 132, H = 46, bw = 12, gap = (W - bw * 7) / 6
+  const y = v => H - (v / top) * H
+  const cor = (v, hoje) => {
+    if (m.meta && m.dir === 'menos' && v > m.meta) return 'var(--bad)'
+    if (m.meta && m.dir === 'mais' && v >= m.meta) return 'var(--good, #34d399)'
+    return hoje ? 'var(--accent)' : 'rgba(255,255,255,.18)'
+  }
+  return (
+    <svg className="md-graf" viewBox={`0 0 ${W} ${H + 12}`} aria-hidden="true">
+      {m.meta > 0 && <line x1="0" x2={W} y1={y(m.meta)} y2={y(m.meta)} stroke="rgba(255,255,255,.45)" strokeDasharray="3 3" strokeWidth="1" />}
+      {m.dias.map((d, i) => { const x = i * (bw + gap), h = Math.max(d.v ? 3 : 1.5, H - y(d.v)), hoje = i === 6
+        return <g key={d.k}><rect x={x} y={H - h} width={bw} height={h} rx="3" fill={cor(d.v, hoje)} opacity={d.v || hoje ? 1 : .5} />
+          <text x={x + bw / 2} y={H + 10} textAnchor="middle" className={'md-dia' + (hoje ? ' hoje' : '')}>{hoje ? 'H' : LETRA[d.wd]}</text></g> })}
+    </svg>
+  )
+}
+function Medidor({ s, id, i, aberto, editar, onTap, total }) {
+  const m = dadosMedidor(s, id); if (!m) return null
+  const hoje = m.dias[6].v, ontem = m.dias[5].v
+  let st, tom = ''
+  if (m.meta && m.dir === 'menos') { if (hoje > m.meta) { st = `Passou ${m.f(hoje - m.meta)}. Hora de parar.`; tom = 'ruim' } else if (hoje === m.meta) { st = 'No limite. Pare por hoje.'; tom = 'atencao' } else st = `Cabe mais ${m.f(m.meta - hoje)}.` }
+  else if (m.meta) { if (hoje >= m.meta) { st = 'Meta batida hoje.'; tom = 'bom' } else st = `Faltam ${m.f(m.meta - hoje)}.` }
+  else st = m.dir === 'menos' ? 'Sem limite. Toque para definir.' : 'Sem meta. Toque para definir.'
+  const comp = hoje === ontem ? '' : ` (${hoje > ontem ? '+' : '−'}${m.f(Math.abs(hoje - ontem)).replace(/ .*/, '')} hoje)`
+  return (
+    <div className={'md-card' + (aberto ? ' on' : '') + (tom ? ' ' + tom : '')} onClick={onTap} role="button" tabIndex={0} onKeyDown={e => e.key === 'Enter' && onTap()}>
+      <div className="md-topo">
+        <span className="md-ic"><Icon n={m.ic} s={18} /></span>
+        <div className="md-txt">
+          <div className="md-nome">{m.nome}</div>
+          <div className="md-val"><b>{m.f(hoje)}</b>{m.meta > 0 && <span className="muted"> / {m.f(m.meta)}{m.dir === 'menos' ? ' limite' : ' meta'}</span>}</div>
+        </div>
+        {editar
+          ? <div className="md-bts" onClick={e => e.stopPropagation()}>
+              <button className="iconbtn" disabled={i === 0} onClick={() => moverPainel(i, i - 1)} aria-label="Subir"><Icon n="up" s={16} /></button>
+              <button className="iconbtn" disabled={i === total - 1} onClick={() => moverPainel(i, i + 1)} aria-label="Descer"><Icon n="down" s={16} /></button>
+              <button className="iconbtn" onClick={() => tiraPainel(id)} aria-label={'Tirar ' + m.nome} style={{ color: 'var(--bad)' }}><Icon n="x" s={16} /></button>
+            </div>
+          : <div className="md-bts" onClick={e => e.stopPropagation()}>
+              <button className="iconbtn" disabled={!hoje} onClick={m.menos} aria-label={'Desfazer o último de ' + m.nome}><Icon n="minus" s={16} /></button>
+              <button className="iconbtn md-mais" onClick={m.mais} aria-label={'Somar ' + (m.passo || 'um') + ' em ' + m.nome}><Icon n="plus" s={18} w={2.6} /></button>
+            </div>}
+      </div>
+      <div className="md-corpo">
+        <div className="md-info">
+          <p className={'md-st ' + tom}>{st}</p>
+          <p className="md-ontem">Ontem {m.f(ontem)}{comp}</p>
+        </div>
+        <Grafico m={m} />
+      </div>
+    </div>
+  )
+}
 
 /* o que vai no card pequeno */
 function resumo(s, id) {
@@ -131,20 +203,21 @@ function Detalhe({ s, id }) {
 
 export default function Painel({ s }) {
   const [aberto, setAberto] = useState(null), [editar, setEditar] = useState(false), [de, setDe] = useState(null)
-  const l = s.painel, cols = 4
+  const meds = s.painel.filter(ehMedidor), l = s.painel.filter(x => !ehMedidor(x)), cols = 4
+  const idxReal = id => s.painel.indexOf(id)
   const idx = l.indexOf(aberto)
   const comAdd = editar || l.length < 4
   const total = l.length + (comAdd && l.length < PAINEL_MAX ? 1 : 0)
   const fimLinha = idx < 0 ? -1 : Math.min(total - 1, Math.floor(idx / cols) * cols + cols - 1)
-  const arrastar = { de: setDe, para: i => { if (de != null && de !== i) moverPainel(de, i); setDe(null) } }
+  const arrastar = { de: i => setDe(idxReal(l[i])), para: i => { const p = idxReal(l[i]); if (de != null && de !== p) moverPainel(de, p); setDe(null) } }
   const det = idx >= 0 && (
     <div className="pn-det pop" key={'det' + aberto}>
       <button className="iconbtn pn-fechar" onClick={() => setAberto(null)} aria-label="Fechar"><Icon n="x" s={16} /></button>
       {editar
         ? <><h3>{resumo(s, aberto)?.nome}</h3>
             <div className="grid3 mt-s">
-              <button className="btn soft sm" disabled={idx === 0} onClick={() => moverPainel(idx, idx - 1)}><Icon n="left" s={16} />Antes</button>
-              <button className="btn soft sm" disabled={idx === l.length - 1} onClick={() => moverPainel(idx, idx + 1)}>Depois<Icon n="right" s={16} /></button>
+              <button className="btn soft sm" disabled={idx === 0} onClick={() => moverPainel(idxReal(aberto), idxReal(l[idx - 1]))}><Icon n="left" s={16} />Antes</button>
+              <button className="btn soft sm" disabled={idx === l.length - 1} onClick={() => moverPainel(idxReal(aberto), idxReal(l[idx + 1]))}>Depois<Icon n="right" s={16} /></button>
               <button className="btn soft sm" style={{ color: 'var(--bad)' }} onClick={() => { tiraPainel(aberto); setAberto(null) }}>Tirar</button>
             </div></>
         : <Detalhe s={s} id={aberto} />}
@@ -161,8 +234,12 @@ export default function Painel({ s }) {
     <section className="mt">
       <div className="row between"><h3>Seu painel</h3><button className="link" onClick={() => { setEditar(!editar); setAberto(null) }}>{editar ? 'Pronto' : 'Editar'}</button></div>
       {editar && <p className="small muted" style={{ margin: '4px 0 0' }}>Toque num card para mudar de lugar, ou arraste no computador. Até {PAINEL_MAX} cards ({l.length} agora).</p>}
+      {meds.length > 0 && <div className="md-lista mt-s">{meds.map(id => <div key={id}>
+        <Medidor s={s} id={id} i={idxReal(id)} total={s.painel.length} aberto={aberto === id} editar={editar} onTap={() => setAberto(aberto === id ? null : id)} />
+        {aberto === id && !editar && <div className="pn-det pop md-det"><button className="iconbtn pn-fechar" onClick={() => setAberto(null)} aria-label="Fechar"><Icon n="x" s={16} /></button><Detalhe s={s} id={id} /></div>}
+      </div>)}</div>}
       <div className="pn-grade mt-s">{filhos}</div>
-      {!l.length && !editar && <p className="small muted">Painel vazio. Toque em Adicionar e escolha o que quer ver aqui.</p>}
+      {!s.painel.length && !editar && <p className="small muted">Painel vazio. Toque em Adicionar e escolha o que quer ver aqui.</p>}
     </section>
   )
 }
