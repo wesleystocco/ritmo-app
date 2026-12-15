@@ -23,7 +23,7 @@ export default function Progresso({ s }) {
   const ativos = sem.filter(d => d.v > 0).length
   const cig = somaPorDia(s.cig.logs, () => 1)
   const cSem = dias.slice(7).map(d => cig[d.key] || 0), cAnt = dias.slice(0, 7).reduce((a, d) => a + (cig[d.key] || 0), 0), cTot = cSem.reduce((a, b) => a + b, 0)
-  const mostraCig = s.perfil.desafios.includes('nicotina') || s.cig.logs.length > 0
+  const mostraCig = s.painel.includes('cig')
   const materias = s.estudos.materias.slice(0, 4)
   const attrMax = Math.max(1, ...Object.values(s.attrs))
   const meta = ENERGY[s.energy || 2].meta

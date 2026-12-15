@@ -10,16 +10,21 @@
 import { dayKey, uid } from './store.js'
 
 export const MODELOS = {
-  agua: { nome: 'Água', ic: 'drop', unidade: 'ml', passo: 250, meta: 2000, prior: 0.9 },
-  exercicio: { nome: 'Exercício', ic: 'zap', unidade: 'min', passo: 10, meta: 30, prior: 0.9 },
-  leitura: { nome: 'Leitura', ic: 'book', unidade: 'páginas', passo: 5, meta: 20, prior: 0.8 },
-  meditacao: { nome: 'Meditação', ic: 'leaf', unidade: 'min', passo: 5, meta: 10, prior: 0.8 },
-  sono: { nome: 'Sono', ic: 'moon', unidade: 'h', passo: 0.5, meta: 8, prior: 0.5 },
-  cafe: { nome: 'Café', ic: 'coffee', unidade: 'xícaras', passo: 1, meta: 3, prior: -0.2 },
-  doces: { nome: 'Doces', ic: 'food', unidade: 'porções', passo: 1, meta: 1, prior: -0.7 },
-  refri: { nome: 'Refrigerante', ic: 'glass', unidade: 'copos', passo: 1, meta: 1, prior: -0.7 },
-  alcool: { nome: 'Álcool', ic: 'glass', unidade: 'doses', passo: 1, meta: 0, prior: -0.9 },
-  tela: { nome: 'Redes sociais', ic: 'phone', unidade: 'min', passo: 15, meta: 60, prior: -0.6 },
+  agua: { nome: 'Água', ic: 'lu:Droplet', unidade: 'ml', passo: 250, meta: 2000, prior: 0.9 },
+  sono: { nome: 'Sono', ic: 'lu:Bed', unidade: 'h', passo: 0.5, meta: 8, prior: 0.5 },
+  exercicio: { nome: 'Exercício', ic: 'lu:Dumbbell', unidade: 'min', passo: 10, meta: 30, prior: 0.9 },
+  passos: { nome: 'Passos', ic: 'lu:Footprints', unidade: 'passos', passo: 1000, meta: 8000, prior: 0.8 },
+  estudo: { nome: 'Estudo', ic: 'lu:GraduationCap', unidade: 'min', passo: 25, meta: 60, prior: 0.8 },
+  leitura: { nome: 'Leitura', ic: 'lu:BookOpen', unidade: 'páginas', passo: 5, meta: 20, prior: 0.8 },
+  meditacao: { nome: 'Meditação', ic: 'lu:Leaf', unidade: 'min', passo: 5, meta: 10, prior: 0.8 },
+  frutas: { nome: 'Frutas e verduras', ic: 'lu:Apple', unidade: 'porções', passo: 1, meta: 5, prior: 0.8 },
+  cafe: { nome: 'Café', ic: 'lu:Coffee', unidade: 'xícaras', passo: 1, meta: 3, prior: -0.2 },
+  energetico: { nome: 'Energético', ic: 'lu:Zap', unidade: 'latas', passo: 1, meta: 1, prior: -0.6 },
+  doces: { nome: 'Doces', ic: 'lu:Candy', unidade: 'porções', passo: 1, meta: 1, prior: -0.7 },
+  refri: { nome: 'Refrigerante', ic: 'lu:CupSoda', unidade: 'copos', passo: 1, meta: 1, prior: -0.7 },
+  alcool: { nome: 'Álcool', ic: 'lu:Beer', unidade: 'doses', passo: 1, meta: 0, prior: -0.9 },
+  tela: { nome: 'Redes sociais', ic: 'lu:Smartphone', unidade: 'min', passo: 15, meta: 60, prior: -0.6 },
+  gastos: { nome: 'Gastos por impulso', ic: 'lu:Wallet', unidade: 'reais', passo: 10, meta: 0, prior: -0.6 },
 }
 const sem = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 const BONS = /agua|exercic|academia|treino|corrid|caminh|passos|leitur|livro|pagina|medit|along|fruta|verdura|salada|sono|dormi|estud|gratid|yoga|bike|pedal|natac|vitamina|terapia|oracao|diario|musculac|proteina|sol\b|banho de sol|respira/

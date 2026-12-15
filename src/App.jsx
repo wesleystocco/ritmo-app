@@ -23,6 +23,8 @@ import Progresso from './components/Progresso.jsx'
 import { StatusConta } from './components/Conta.jsx'
 import { iniciarSync, useConta } from './sync.js'
 import { iniciarMundo } from './mundo.js'
+import { prepararFeed } from './feed.js'
+import { faseAcabou } from './pomodoro.js'
 
 const TABS = [['hoje', 'Hoje', 'sun'], ['feed', 'Feed', 'feed'], ['amigo', 'Amigo', 'chat'], ['lista', 'Lista', 'list'], ['foco', 'Foco', 'target'], ['voce', 'Você', 'user']]
 const SUB = { rotinas: 'Rotinas', jornada: 'Jornada', estudos: 'Estudos', cigarros: 'Cigarros', sons: 'Sons', contadores: 'Contadores' }
@@ -59,6 +61,7 @@ export default function App() {
     registerSW()
     iniciarSync()
     iniciarMundo()
+    setTimeout(() => prepararFeed(), 2500) // o feed fica pronto antes de a pessoa abrir
     // botões tocados na notificação do sistema chegam aqui
     const act = (acao, id) => {
       if (acao === 'comecar' && id) startMission(id, { canal: 'notif' })
@@ -78,7 +81,8 @@ export default function App() {
       const st = getState()
       if (st.day !== dayKey()) update(rolloverDraft)
       const f = st.focus
-      if (f && f.running && focusLeft(f) <= 0) {
+      if (f && f.running && focusLeft(f) <= 0 && f.pomo) faseAcabou()
+      else if (f && f.running && focusLeft(f) <= 0) {
         update(d => { d.focus.running = false; d.focus.pausedLeft = 0 })
         chime(); openSheet('fimFoco')
       }

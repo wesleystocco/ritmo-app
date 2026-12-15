@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { newBrain, migrateBrain, newTaste, migrateTaste } from './brain.js'
 import { novoAprender } from './aprendizagem.js'
+import { painelPadrao, limparPainel } from './painel.js'
+import { registrarIcone } from './icones.js'
 
 /* ---------- datas ---------- */
 export const dayKey = (d = new Date()) =>
@@ -53,17 +55,16 @@ function seed() {
   const E = (texto, dur) => ({ id: uid(), texto, dur, feita: false })
   return {
     v: 1, day: dayKey(), energy: null, dayXp: 0, goalHit: false, xpTotal: 0, saldo: 0,
-    perfil: { nome: '', porque: '', desafios: ['feed', 'nicotina', 'procrast'], extras: [], cronotipo: 'neutro', estiloInicial: 'gentil', onboarded: false },
+    perfil: { nome: '', porque: '', desafios: [], extras: [], cronotipo: 'neutro', estiloInicial: 'gentil', onboarded: false },
     prefs: { tema: 'aurora', texto: 'normal', calmo: false, quietIni: '23:00', quietFim: '07:00', maxNotif: 8, nudges: true },
     attrs: { Conhecimento: 0, 'Saúde': 0, Carreira: 0, Disciplina: 0, Descanso: 0 },
     tasks: [
-      T({ titulo: 'Trabalho de Banco de Dados', categoria: 'Conhecimento', prioridade: 3, prazo: tm, duracao: 50,
-          passo: 'Abrir o PDF do enunciado', versaoMinima: 'Abrir o enunciado e ler só o primeiro parágrafo',
-          etapas: [E('Abrir o enunciado e ler uma vez', 5), E('Listar as tabelas que o trabalho pede', 10), E('Desenhar o diagrama ER no papel', 25), E('Escrever os CREATE TABLE', 25), E('Testar 3 consultas', 15)] }),
-      T({ titulo: 'Revisar a última aula de BD', categoria: 'Conhecimento', prioridade: 2, horario: '18:00', duracao: 10, passo: 'Abrir o caderno na última aula', versaoMinima: 'Ler só os títulos dos tópicos' }),
-      T({ titulo: 'Responder e-mails do trabalho', categoria: 'Carreira', prioridade: 2, duracao: 15, passo: 'Abrir a caixa de entrada', versaoMinima: 'Responder só 1 e-mail' }),
-      T({ titulo: 'Lavar a louça', categoria: 'Disciplina', prioridade: 1, duracao: 15, passo: 'Dar play na playlist e abrir a torneira', versaoMinima: 'Lavar só os copos', combo: 'com sua playlist favorita' }),
-      T({ titulo: 'Jogar 20 minutos', categoria: 'Descanso', prioridade: 1, duracao: 20, passo: 'Abrir o jogo que você mais curtia', versaoMinima: 'Abrir o jogo e jogar 1 partida curta' }),
+      T({ titulo: 'Estudar 25 minutos', categoria: 'Conhecimento', prioridade: 3, duracao: 25, passo: 'Abrir o material e escolher um tópico', versaoMinima: 'Ler só os títulos do material',
+          etapas: [E('Abrir o material e escolher um tópico', 3), E('Ler o tópico uma vez, sem anotar', 10), E('Escrever 3 coisas que você lembra', 7), E('Conferir o que faltou', 5)] }),
+      T({ titulo: 'Organizar a semana', categoria: 'Disciplina', prioridade: 2, prazo: tm, duracao: 15, passo: 'Abrir o calendário do celular', versaoMinima: 'Anotar só o compromisso mais importante' }),
+      T({ titulo: 'Arrumar a mesa', categoria: 'Disciplina', prioridade: 1, duracao: 10, passo: 'Tirar 3 coisas de cima da mesa', versaoMinima: 'Tirar só 1 coisa da mesa', combo: 'com uma música que você gosta' }),
+      T({ titulo: 'Caminhar um pouco', categoria: 'Saúde', prioridade: 1, duracao: 15, passo: 'Calçar o tênis', versaoMinima: 'Dar uma volta no quarteirão' }),
+      T({ titulo: 'Descansar de verdade', categoria: 'Descanso', prioridade: 1, duracao: 20, passo: 'Deixar o celular em outro lugar', versaoMinima: '5 minutos de olhos fechados' }),
     ],
     rotinas: [
       { id: uid(), nome: 'Rotina da manhã', periodo: 'manhã', ancora: 'Ao desligar o despertador', horario: '07:00', ativa: true, categoria: 'Saúde',
@@ -71,10 +72,10 @@ function seed() {
       { id: uid(), nome: 'Pausa da tarde', periodo: 'tarde', ancora: 'Depois do almoço', horario: '13:30', ativa: true, categoria: 'Saúde',
         itens: [E('Levantar e alongar', 2), E('Beber água', 1), E('Olhar pela janela 1 minuto', 1)] },
       { id: uid(), nome: 'Rotina da noite', periodo: 'noite', ancora: 'Depois do jantar', horario: '22:00', ativa: true, categoria: 'Saúde',
-        itens: [E('Skincare ouvindo seu podcast favorito', 5), E('Escovar os dentes', 3), E('Celular carregando longe da cama', 1)] },
+        itens: [E('Se arrumar para dormir ouvindo algo que você gosta', 5), E('Escovar os dentes', 3), E('Celular carregando longe da cama', 1)] },
     ],
     recompensas: [
-      { id: uid(), nome: '15 min de Reels sem culpa', custo: 50 },
+      { id: uid(), nome: '15 min de redes sociais sem culpa', custo: 50 },
       { id: uid(), nome: 'Um lanche favorito', custo: 50 },
       { id: uid(), nome: 'Uma sessão de jogo', custo: 150 },
       { id: uid(), nome: 'Um episódio de série', custo: 150 },
@@ -98,6 +99,8 @@ export const DEF = () => ({
   climaDias: {},
   contadores: [],
   aprender: novoAprender(),
+  pomo: { foco: 25, pausa: 5, longa: 15, ciclos: 4, agenda: [], avisados: {} },
+  iconesExtras: {},
   humorHoje: null,
   taste: newTaste(),
 })
@@ -108,6 +111,11 @@ export function migrate(s) {
   if (s.prefs.volume == null) s.prefs.volume = 0.7
   // v3: novo visual (sai o verde como padrão) e feed com mais estudo
   if (!s.prefs.v3) { s.prefs.v3 = true; if (s.prefs.tema === 'floresta') s.prefs.tema = 'aurora'; s.feed.dose = Math.max(s.feed.dose, 0.45) }
+  ;['pomo'].forEach(g => { const b = DEF()[g]; for (const k of Object.keys(b)) if (s[g][k] === undefined) s[g][k] = b[k] })
+  // v4: painel personalizável na tela Hoje (antes o cigarro aparecia para todo mundo)
+  if (!Array.isArray(s.painel)) s.painel = painelPadrao(s)
+  s.painel = limparPainel(s)
+  Object.entries(s.iconesExtras || {}).forEach(([id, no]) => registrarIcone(id, no))
   s.brain = migrateBrain(s.brain)
   s.taste = migrateTaste(s.taste)
   return s

@@ -11,7 +11,7 @@ export const SONS = [
   { id: 'off', nome: 'Silêncio', ic: 'mute', grupo: 'Básico' },
   { id: 'branco', nome: 'Ruído branco', ic: 'wave', grupo: 'Ruídos', desc: 'Abafa conversa e barulho de fundo' },
   { id: 'rosa', nome: 'Ruído rosa', ic: 'wave', grupo: 'Ruídos', desc: 'Mais macio que o branco' },
-  { id: 'marrom', nome: 'Ruído marrom', ic: 'wave', grupo: 'Ruídos', desc: 'Grave e constante, muito usado no TDAH' },
+  { id: 'marrom', nome: 'Ruído marrom', ic: 'wave', grupo: 'Ruídos', desc: 'Grave e constante, bom para quem se distrai fácil' },
   { id: 'chuva', nome: 'Chuva', ic: 'rain', grupo: 'Natureza' },
   { id: 'tempestade', nome: 'Tempestade', ic: 'zap', grupo: 'Natureza', desc: 'Chuva forte com trovões ao longe' },
   { id: 'mar', nome: 'Ondas do mar', ic: 'waves', grupo: 'Natureza' },

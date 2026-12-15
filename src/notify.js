@@ -1,3 +1,4 @@
+import { checarAgenda } from './pomodoro.js'
 /* Lembretes: aparecem e FICAM. O lembrete pendente fica fixo no topo de todas
    as telas, no título da aba e no ícone do app até você responder. Nada some
    sozinho, mas também não se acumula: um por vez, no máximo N por dia. */
@@ -36,6 +37,13 @@ export async function registerSW() {
     if (!('serviceWorker' in navigator) || location.protocol !== 'https:' && location.hostname !== 'localhost') return
     swReg = await navigator.serviceWorker.register('./sw.js')
   } catch (e) { swReg = null /* ambiente sem service worker: segue com o lembrete fixo */ }
+}
+/* aviso simples do sistema (pomodoro, horário de estudo) */
+export async function avisoSistema(title, body, tag = 'ritmo-pomodoro') {
+  if (permState() !== 'granted') return
+  const opts = { body, tag, renotify: true, icon: './icon-192.png', badge: './icon-192.png', vibrate: [200, 80, 200] }
+  try { const reg = swReg || (navigator.serviceWorker && await navigator.serviceWorker.getRegistration()); if (reg) { await reg.showNotification(title, opts); return } } catch (e) {}
+  try { new Notification(title, opts) } catch (e) { /* sem suporte */ }
 }
 async function sysNotify(title, body, pend = {}) {
   if (permState() !== 'granted') return
@@ -86,6 +94,7 @@ function send(pend) {
 export function tick(force = false) {
   const s = getState()
   if (!s.perfil.onboarded) return
+  checarAgenda()
   const p = s.notif.pending
   if (p) {
     // ignorado por 30 min: a rede aprende, manda UM lembrete extra e o cartão continua fixo

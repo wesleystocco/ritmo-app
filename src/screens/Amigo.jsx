@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { update, openSheet } from '../store.js'
-import { enviar, HUMORES_IA, SUGESTOES } from '../companion.js'
+import { enviar, HUMORES_IA, sugestoes } from '../companion.js'
 import Icon from '../icons.jsx'
 
 export function Avatar({ humor, size = 44 }) {
@@ -42,12 +42,13 @@ export default function Amigo({ s }) {
           <div className="empty">
             <Avatar humor={a.humor} size={72} />
             <h2 style={{ marginTop: 14 }}>Oi! Eu sou o {a.nome || 'Rit'}.</h2>
-            <p className="muted">Pode falar comigo sobre qualquer coisa: o jogo de hoje, a música que você tá ouvindo, o que comeu. Sem cobrança.</p>
+            <p className="muted">Tiro dúvida de matéria, faço perguntas rápidas para você treinar, conto curiosidades e te ajudo a começar o que está travado. Pode falar do seu jeito.</p>
           </div>
         )}
         {a.msgs.map((m, i) => (
           <div key={i} className={'bubble ' + (m.r === 'ai' ? 'ai' : 'me')}>
             {m.t}
+            {m.opcoes?.length > 0 && i === a.msgs.length - 1 && !a.digitando && <div className="opcoes">{m.opcoes.map(o => <button key={o} onClick={() => send(o)}>{o}</button>)}</div>}
           </div>
         ))}
         {a.digitando && <div className="bubble ai typing"><i /><i /><i /></div>}
@@ -55,7 +56,7 @@ export default function Amigo({ s }) {
       </div>
 
       <div className="chat-foot">
-        <div className="sugs">{SUGESTOES.map(x => <button key={x} onClick={() => send(x)}>{x}</button>)}</div>
+        <div className="sugs">{sugestoes(s).map(x => <button key={x} onClick={() => send(x)}>{x}</button>)}</div>
         <div className="compose">
           <input className="in" value={txt} onChange={e => setTxt(e.target.value)} onKeyDown={e => e.key === 'Enter' && send()} placeholder="Escreve aqui…" maxLength={600} />
           <button className="send" onClick={() => send()} disabled={!txt.trim() || a.digitando} aria-label="Enviar"><Icon n="send" s={20} w={2} /></button>

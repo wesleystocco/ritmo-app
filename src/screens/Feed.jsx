@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { update, award, toast, log, setTab, getState, openSheet } from '../store.js'
 import { startMission } from '../engine.js'
 import { tasteLearn } from '../brain.js'
 import { registrarResposta } from '../aprendizagem.js'
 import { mundo } from '../mundo.js'
-import { montarFeed, MAX_CARDS } from '../feed.js'
+import { prepararFeed, feedAtual, ouvirFeed } from '../feed.js'
 import Icon from '../icons.jsx'
 
 const TIPO = {
@@ -16,7 +16,6 @@ const TIPO = {
   video: { nome: 'Vídeo', ic: 'video', cls: 't-video' },
   missao: { nome: 'Pausa ativa', ic: 'target', cls: 't-missao' },
 }
-let memo = null // feed montado fica guardado enquanto o app está aberto
 
 const ctxNow = s => { const mu = mundo(); return { vistosHoje: s.feed.vistos, dose: s.feed.dose, hora: new Date().getHours() * 60, humor: s.humorHoje, chuva: !!mu?.chuva, folga: [0, 6].includes(new Date().getDay()) || !!mu?.feriado } }
 function reagir(item, y, forte = false) {
@@ -27,25 +26,36 @@ function reagir(item, y, forte = false) {
   })
 }
 
-function Video({ it, ativo }) {
-  const src = `https://www.youtube-nocookie.com/embed/${it.vid}?autoplay=1&playsinline=1&rel=0&modestbranding=1&loop=1&playlist=${it.vid}`
+/* o player do vídeo seguinte já fica carregado (pausado): ao rolar, ele só dá play */
+const cmd = (el, func) => { try { el?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*') } catch (e) { /* player ainda não pronto */ } }
+function Video({ it, ativo, perto }) {
+  const ref = useRef(null), [pronto, setPronto] = useState(false)
+  const src = `https://www.youtube-nocookie.com/embed/${it.vid}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&loop=1&playlist=${it.vid}&autoplay=${ativo ? 1 : 0}`
+  const [inicial] = useState(src) // o endereço não muda depois de montado, para não recarregar
+  useEffect(() => {
+    if (!pronto) return
+    if (!ativo) { cmd(ref.current, 'pauseVideo'); return }
+    cmd(ref.current, 'playVideo'); const t = setTimeout(() => cmd(ref.current, 'playVideo'), 600)
+    return () => clearTimeout(t)
+  }, [ativo, pronto])
+  const montar = ativo || perto
   return (
     <div className={'vframe' + (it.vertical ? ' vert' : '')}>
-      {ativo
-        ? <iframe src={src} title={it.titulo} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-        : <><img src={`https://i.ytimg.com/vi/${it.vid}/hqdefault.jpg`} alt="" loading="lazy" /><span className="vplay"><Icon n="play" s={34} w={1.6} /></span></>}
+      <img src={`https://i.ytimg.com/vi/${it.vid}/hqdefault.jpg`} alt="" loading={perto ? 'eager' : 'lazy'} />
+      {!(montar && pronto) && <span className="vplay"><Icon n="play" s={34} w={1.6} /></span>}
+      {montar && <iframe ref={ref} src={inicial} title={it.titulo} onLoad={() => setPronto(true)} style={{ opacity: pronto ? 1 : 0 }} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />}
     </div>
   )
 }
 
-function Card({ it, ativo, onOpen }) {
+function Card({ it, ativo, perto, onOpen }) {
   const t = TIPO[it.tipo] || TIPO.aula
   const [esc, setEsc] = useState(null), [gostei, setGostei] = useState(null)
   const like = y => { if (gostei !== null) return; setGostei(y); reagir(it, y ? 1 : 0, true); if (y) update(d => { d.feed.salvos.unshift({ titulo: it.titulo, link: it.link, tipo: it.tipo, at: Date.now() }); d.feed.salvos = d.feed.salvos.slice(0, 50) }) }
   const abrir = () => { reagir(it, 1); onOpen?.(); if (it.link) window.open(it.link, '_blank', 'noopener') }
   return (
     <section className={'fcard ' + t.cls + (it.vid ? ' isvid' : '')} data-id={it.id}>
-      {it.vid && <Video it={it} ativo={ativo} />}
+      {it.vid && <Video it={it} ativo={ativo} perto={perto} />}
       {!it.vid && <div className="fbg" style={it.img ? { backgroundImage: `url(${it.img})` } : undefined} />}
       {!it.vid && !it.img && it.tipo !== 'quiz' && <span className="fdeco"><Icon n={t.ic} s={220} w={1} /></span>}
       <div className="finner">
@@ -96,8 +106,7 @@ function Card({ it, ativo, onOpen }) {
 }
 
 export default function Feed({ s }) {
-  const [itens, setItens] = useState(memo)
-  const [carregando, setCarregando] = useState(!memo)
+  const { itens, carregando } = useSyncExternalStore(ouvirFeed, feedAtual)
   const box = useRef(null), vis = useRef({}), visto = useRef(new Set())
   // no computador: setas, J/K ou PageUp/PageDown passam os vídeos
   useEffect(() => {
@@ -110,8 +119,8 @@ export default function Feed({ s }) {
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   }, [])
   const [ativo, setAtivo] = useState(null)
-  const carregar = async () => { setCarregando(true); try { memo = await montarFeed() } catch (e) { memo = [] } setItens(memo); setCarregando(false); box.current?.scrollTo({ top: 0 }) }
-  useEffect(() => { if (!memo) carregar() }, [])
+  const carregar = () => { prepararFeed(true); box.current?.scrollTo({ top: 0 }) }
+  useEffect(() => { if (!itens) prepararFeed() }, [])
   // aprende com o tempo de tela em cada card (sem precisar tocar em nada)
   useEffect(() => {
     if (!itens?.length || !box.current) return
@@ -126,8 +135,8 @@ export default function Feed({ s }) {
         }
       })
     }, { root: box.current, threshold: 0.6 })
-    box.current.querySelectorAll('.fcard').forEach(el => io.observe(el))
-    return () => io.disconnect()
+    box.current.querySelectorAll('.fcard:not([data-obs])').forEach(el => { el.dataset.obs = 1; io.observe(el) })
+    return () => { io.disconnect(); box.current?.querySelectorAll('[data-obs]').forEach(el => delete el.dataset.obs) }
   }, [itens])
 
   const min = Math.round(s.feed.seg / 60)
@@ -139,9 +148,10 @@ export default function Feed({ s }) {
         <button className="iconbtn" onClick={() => openSheet('sobre')} aria-label="O que aparece no feed"><Icon n="edit" s={17} /></button>
         <button className="iconbtn" onClick={carregar} aria-label="Atualizar"><Icon n="refresh" s={18} /></button>
       </div>
-      {carregando && <section className="fcard t-load"><div className="finner" style={{ textAlign: 'center' }}><div className="spin" /><p className="ftext">Separando vídeos curtos do que você curte e do que você quer aprender…</p></div></section>}
-      {!carregando && itens?.map(it => <Card key={it.id} it={it} ativo={ativo === it.id} />)}
-      {!carregando && (
+      {carregando && !itens?.length && <section className="fcard t-load"><div className="finner" style={{ textAlign: 'center' }}><div className="spin" /><p className="ftext">Separando vídeos curtos do que você curte e do que você quer aprender…</p></div></section>}
+      {itens?.map((it, i) => <Card key={it.id} it={it} ativo={ativo === it.id} perto={!!ativo && [itens[i - 1]?.id, itens[i + 1]?.id].includes(ativo)} />)}
+      {carregando && itens?.length > 0 && <div className="feed-mais"><div className="spin" /></div>}
+      {!carregando && itens && (
         <section className="fcard t-fim">
           <div className="finner" style={{ textAlign: 'center' }}>
             <span className="bigic"><Icon n="trophy" s={44} w={1.6} /></span>

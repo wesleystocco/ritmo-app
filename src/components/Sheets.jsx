@@ -12,6 +12,10 @@ import { SessaoEstudo } from '../screens/Sessao.jsx'
 import { Instalar, Sobre, INTERESSES } from './Extras.jsx'
 import { HUMORES_IA } from '../companion.js'
 import Conta from './Conta.jsx'
+import { MODELOS, novoContador } from '../contadores.js'
+import IconePicker from './IconePicker.jsx'
+import { PainelAdd } from '../screens/Painel.jsx'
+import { iniciarPomodoro } from '../pomodoro.js'
 
 const fmt = sec => Math.floor(sec / 60) + ':' + String(Math.max(0, sec) % 60).padStart(2, '0')
 const Seg = ({ value, opts, onChange }) => <div className="seg">{opts.map(([v, n]) => <button key={v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>{n}</button>)}</div>
@@ -43,6 +47,8 @@ function Onboarding({ s, step: st0 = 0 }) {
   const [gostos, setGostos] = useState(s.sobre.interesses)
   const [jogo, setJogo] = useState(s.sobre.jogo), [musica, setMusica] = useState(s.sobre.musica), [area, setArea] = useState(s.sobre.area)
   const [humorIA, setHumorIA] = useState(s.amigo.humor)
+  const [acompanhar, setAcompanhar] = useState(() => s.contadores.map(c => c.modelo).filter(m => MODELOS[m]))
+  const [fuma, setFuma] = useState(s.painel.includes('cig'))
   const set = (k, v) => setP(x => ({ ...x, [k]: v }))
   const nomes = Object.fromEntries(Object.entries(DESAFIOS).map(([k, d]) => [d.nome, k]))
   const finish = async () => {
@@ -50,12 +56,16 @@ function Onboarding({ s, step: st0 = 0 }) {
       d.perfil = { ...p, onboarded: true }; d.prefs.tema = tema
       Object.assign(d.sobre, { interesses: gostos, jogo: jogo.trim(), musica: musica.trim(), area: area.trim() }); d.amigo.humor = humorIA
       gostos.forEach(i => { d.taste.topicos[i] = Math.max(d.taste.topicos[i] || 0, 1) })
+      // o painel começa com o que a pessoa escolheu acompanhar
+      acompanhar.forEach(k => { if (!d.contadores.some(c => c.modelo === k)) d.contadores.push(novoContador(k)) })
+      const cts = d.contadores.filter(c => acompanhar.includes(c.modelo) || c.modelo === 'custom').map(c => 'ct:' + c.id)
+      const fumante = fuma || p.desafios.includes('nicotina')
+      d.painel = [...(fumante ? ['cig'] : []), ...cts, 'nav:pomodoro', 'nav:amigo', 'nav:estudos', 'nav:feed', 'info:humor', 'info:dia', 'nav:rotinas', 'nav:sons', 'nav:jornada', 'nav:lista'].slice(0, 16)
     })
     closeSheet()
     if (permState() === 'default') await askPermission()
   }
-  const exemplo = { tipo: 'task', passo: 'Abrir o PDF do enunciado', dur: 10, titulo: 'Trabalho de BD' }
-  const ex = { gentil: 'Sem pressa. Que tal abrir o PDF do enunciado? Só isso já conta.', direto: 'Abrir o PDF do enunciado. 10 min. Agora.', divertido: 'Missão nova: abrir o PDF. +5 XP só de começar.', desafio: 'Desafio de 10 min: abrir o PDF. Topa?' }
+  const ex = { gentil: 'Sem pressa. Que tal abrir o material da aula? Só isso já conta.', direto: 'Abrir o material. 10 min. Agora.', divertido: 'Missão nova: abrir o material. +5 XP só de começar.', desafio: 'Desafio de 10 min: abrir o material. Topa?' }
   const pages = [
     <>
       <h1 className="pop" style={{ marginTop: 26 }}>Oi. Eu sou o RITMO.</h1>
@@ -79,8 +89,16 @@ function Onboarding({ s, step: st0 = 0 }) {
       {p.extras.length > 0 && <div className="chips mt-s">{p.extras.map(x => <button key={x} className="on" onClick={() => set('extras', p.extras.filter(y => y !== x))}>{x} ×</button>)}</div>}
     </>,
     <>
+      <h2 style={{ marginTop: 20 }}>O que você quer acompanhar?</h2>
+      <p className="muted small">Cada um vira um card no seu painel, com contador, limite e o que a rede neural for percebendo. Dá para mudar quando quiser.</p>
+      <div className="pn-opts mt-s">
+        {Object.entries(MODELOS).map(([k, m]) => <button key={k} className={'pn-opt' + (acompanhar.includes(k) ? ' on' : '')} onClick={() => setAcompanhar(acompanhar.includes(k) ? acompanhar.filter(x => x !== k) : [...acompanhar, k])}><Icon n={m.ic} s={18} /><span>{m.nome}</span>{acompanhar.includes(k) && <Icon n="check" s={16} w={2.6} />}</button>)}
+        <button className={'pn-opt' + (fuma || p.desafios.includes('nicotina') ? ' on' : '')} onClick={() => setFuma(!fuma)}><Icon n="lu:Cigarette" s={18} /><span>Cigarro ou vape</span>{(fuma || p.desafios.includes('nicotina')) && <Icon n="check" s={16} w={2.6} />}</button>
+      </div>
+    </>,
+    <>
       <h2 style={{ marginTop: 20 }}>Do que você curte?</h2>
-      <p className="muted small">Seu Feed vai ter notícias e curiosidades disso, e aos poucos o que você precisa aprender.</p>
+      <p className="muted small">Vira gancho para os exemplos das explicações e para o Feed, que mistura isso com o que você quer aprender.</p>
       <Chips multi value={gostos} opts={INTERESSES} onChange={setGostos} />
       <div className="grid2 mt-s">
         <div><label className="f">Jogo favorito</label><input className="in" value={jogo} onChange={e => setJogo(e.target.value)} placeholder="Ex.: Valorant" /></div>
@@ -90,7 +108,7 @@ function Onboarding({ s, step: st0 = 0 }) {
     </>,
     <>
       <h2 style={{ marginTop: 20 }}>Seu amigo no app</h2>
-      <p className="muted small">Ele conversa sobre o que você gosta e te dá um empurrão sem pressão. Escolha o jeito dele falar.</p>
+      <p className="muted small">Ele tira dúvida de matéria, faz perguntas rápidas para você treinar e te dá um empurrão sem pressão. Com o tempo, aprende o seu jeito de falar. Escolha a personalidade dele.</p>
       <div className="opts">{HUMORES_IA.map(h => (
         <button key={h.id} className={'opt' + (humorIA === h.id ? ' on' : '')} onClick={() => setHumorIA(h.id)}><Avatar humor={h.id} size={40} /><span><b>{h.nome}</b><span className="small muted">{h.desc}</span></span></button>
       ))}</div>
@@ -311,6 +329,35 @@ function FimFoco({ s }) {
     </>
   )
 }
+function PomoFim({ n }) {
+  return (
+    <>
+      <span className="eyebrow">Pomodoro completo</span>
+      <h2 style={{ marginTop: 6 }}>{n} bloco{n > 1 ? 's' : ''} de foco. Isso é muito.</h2>
+      <p className="muted">Agora descansa de verdade: água, alongar, olhar longe. O XP já está na conta.</p>
+      <div className="stack mt">
+        <button className="btn acc full" onClick={closeSheet}>Fechar</button>
+        <button className="btn soft full" onClick={() => { closeSheet(); iniciarPomodoro({ titulo: 'Mais um bloco', ciclos: 1 }) }}>Mais um bloco</button>
+      </div>
+    </>
+  )
+}
+function PomoAgenda({ s, id }) {
+  const a = s.pomo.agenda.find(x => x.id === id); if (!a) return null
+  const m = a.mid && s.estudos.materias.find(x => x.id === a.mid)
+  return (
+    <>
+      <span className="eyebrow">Horário programado · {a.hora}</span>
+      <h2 style={{ marginTop: 6 }}>Hora de: {a.titulo}{m ? ' · ' + m.nome : ''}</h2>
+      <p className="muted">{a.ciclos} pomodoro{a.ciclos > 1 ? 's' : ''} de {s.pomo.foco} min. Começar já vale XP; parar no meio não tira nada.</p>
+      <div className="stack mt">
+        <button className="btn acc full" onClick={() => { closeSheet(); iniciarPomodoro({ titulo: a.titulo + (m ? ' · ' + m.nome : ''), ciclos: a.ciclos, mid: a.mid, agendaId: a.id }) }}><Icon n="play" s={18} />Começar agora</button>
+        <button className="btn soft full" onClick={() => { closeSheet(); iniciarPomodoro({ titulo: a.titulo, ciclos: 1, mid: a.mid }) }}>Só 1 bloco hoje</button>
+        <button className="btn ghost full" onClick={closeSheet}>Hoje não</button>
+      </div>
+    </>
+  )
+}
 function Parei({ id, min }) {
   return (
     <>
@@ -504,7 +551,7 @@ function Apagar() {
 
 const MAP = {
   onboarding: [Onboarding, true], detalhe: [Detalhe, true], tarefa: [TarefaForm, true], todas: [Todas, true], pesada: [Pesada],
-  rotina: [RotinaRun, true], rotinaForm: [RotinaForm, true], fimFoco: [FimFoco], parei: [Parei],
+  rotina: [RotinaRun, true], rotinaForm: [RotinaForm, true], fimFoco: [FimFoco], parei: [Parei], icone: [IconePicker, true], painelAdd: [PainelAdd, true], pomoFim: [PomoFim], pomoAgenda: [PomoAgenda],
   naoSei: [NaoSei], travei: [Travei], respirar: [Respirar, true], feed: [Feed, true], feedDone: [FeedDone], urge: [Urge, true],
   revisao: [Revisao, true], recompensa: [Recompensa], apagar: [Apagar],
   humorIA: [HumorIA, true], memoria: [Memoria], cigConfig: [CigConfig, true], instalar: [Instalar], sobre: [Sobre, true], conta: [Conta, true], estudar: [SessaoEstudo, true],

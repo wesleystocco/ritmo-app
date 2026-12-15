@@ -1,9 +1,11 @@
 /* Amigo do RITMO: conversa adaptada à pessoa. Usa a IA do servidor e,
    sem internet, um modo local simples que usa o que já sabe dela. */
-import { getState, update, log, DESAFIOS, addDays } from './store.js'
+import { getState, update, log, award, DESAFIOS, addDays } from './store.js'
 import { candidates, cigsDia } from './engine.js'
 import { tasteLearn } from './brain.js'
-import { temasAprender } from './learn.js'
+import { temasAprender, PERGUNTAS, categorias } from './learn.js'
+import { pendentes, ordemPerguntas, vistoHaPouco, registrarResposta } from './aprendizagem.js'
+import { proximoAgendado, DIAS } from './pomodoro.js'
 import { mundo } from './mundo.js'
 import { resumoParaIA, aprendizagemParaIA, contadoresParaIA } from './descobertas.js'
 
@@ -15,21 +17,89 @@ export const HUMORES_IA = [
   { id: 'sincero', nome: 'Sincero', desc: 'Direto, sem rodeio, com carinho', ic: 'compass' },
   { id: 'nerd', nome: 'Nerd', desc: 'Curioso, adora explicar coisas', ic: 'bulb' },
 ]
-export const SUGESTOES = ['Joguei hoje', 'Me conta uma piada', 'O que é React?', 'Tô sem vontade de nada', 'Me dá uma ideia do que fazer', 'Fumei menos hoje', 'Quanto é 15% de 80?']
+export function sugestoes(s) {
+  const m = s.estudos.materias[0], t = temasAprender(s)[0]
+  return [m ? 'Me pergunta algo de ' + m.nome : t ? 'Me explica ' + t : 'Me ensina algo rápido', 'Pergunta de inglês', 'Bora um pomodoro?', 'Me conta uma curiosidade', 'Tô sem vontade de estudar', 'Me ajuda a organizar o dia']
+}
+
+/* ---------- o jeito de escrever da pessoa ----------
+   Aprende desde a primeira mensagem: gírias e abreviações que ela usa, como ri,
+   se escreve em minúsculas, se usa emoji e o tamanho das mensagens. A IA recebe
+   isso junto com exemplos reais e espelha sem forçar. */
+const GIRIAS = ['vc', 'vcs', 'pq', 'tb', 'tbm', 'q', 'n', 'ss', 'sla', 'mds', 'pfv', 'pfvr', 'vlw', 'tmj', 'mano', 'mn', 'cara', 'véi', 'vei', 'tlg', 'slk', 'pprt', 'oxe', 'oxi', 'bixo', 'bicho', 'top', 'massa', 'daora', 'dahora', 'foda', 'mó', 'mt', 'mto', 'blz', 'suave', 'partiu', 'bora', 'aff', 'eita', 'nossa', 'uai', 'tipo', 'krl', 'pô', 'po', 'né', 'ne', 'firmeza', 'show', 'brabo', 'braba', 'cringe', 'real', 'jae', 'lek', 'parça', 'mlk', 'trampo', 'rolê', 'role', 'zoeira', 'pdc', 'tô', 'to', 'ta', 'tá', 'cê', 'oq', 'dnv', 'agr', 'msm', 'hj', 'amanha', 'qnd', 'qd', 'td', 'tds', 'obg', 'fds', 'pqp', 'nmrl', 'fml', 'gnt', 'sqn']
+export function estiloDe(msgs) {
+  const meus = msgs.filter(m => m.r === 'eu' && m.t && m.t.length < 400).slice(-60).map(m => m.t)
+  if (!meus.length) return { n: 0 }
+  const conta = {}
+  meus.forEach(t => t.toLowerCase().split(/[^a-zà-ú0-9]+/).forEach(w => { if (GIRIAS.includes(w)) conta[w] = (conta[w] || 0) + 1 }))
+  const girias = Object.entries(conta).filter(([, n]) => n >= 1).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([w]) => w)
+  const tudo = meus.join(' ')
+  const risada = (tudo.match(/k{3,}|(?:ha){2,}|(?:rs){2,}|(?:hue){2,}|(?:kk)+/gi) || []).map(x => x.toLowerCase().replace(/k{3,}/, 'kkkk'))[0] || ''
+  const letras = tudo.replace(/[^a-zA-ZÀ-ú]/g, '')
+  return {
+    n: meus.length, girias, risada,
+    minusculas: letras.length > 20 && letras.replace(/[^A-ZÀ-Ý]/g, '').length / letras.length < 0.01,
+    semPontuacao: meus.filter(t => /[.!?,]/.test(t)).length / meus.length < 0.25,
+    emoji: /\p{Extended_Pictographic}/u.test(tudo),
+    palavras: meus.reduce((a, t) => a + t.split(/\s+/).length, 0) / meus.length,
+    amostras: meus.slice(-6).map(t => t.slice(0, 80)),
+  }
+}
+
+/* ---------- como o amigo abre a conversa ----------
+   Em vez de perguntar do nada sobre música ou jogo, ele traz algo útil e rápido:
+   uma revisão da sua matéria (o que está esfriando na memória), uma pergunta
+   de inglês, uma curiosidade da sua área ou o próximo horário de estudo. */
+function perguntaDaMateria(s) {
+  for (const m of s.estudos.materias) {
+    const venc = new Set(pendentes(s, m).map(x => x.id))
+    const p = ordemPerguntas(s, m).find(x => venc.has(x.id) || !vistoHaPouco(s, x.id, 20))
+    if (p) return { ...p, mid: m.id, materia: m.nome }
+  }
+  return null
+}
+function perguntaIngles(s) {
+  const feitas = new Set(s.feed.quizFeitos || [])
+  const l = PERGUNTAS.filter(p => p.cat === 'ingles'), novas = l.filter(p => !feitas.has(p.id))
+  const p = (novas.length ? novas : l)[(Math.random() * (novas.length || l.length)) | 0]
+  return p && { id: p.id, q: p.q, opcoes: p.o, certa: p.c, exp: p.e }
+}
+export function escolherAbertura(s, forcar = null) {
+  const ult = s.amigo.aberturas || [], agenda = proximoAgendado(s)
+  const mat = perguntaDaMateria(s)
+  const querIngles = categorias(temasAprender(s)).includes('ingles') || s.sobre.interesses.some(x => /ingl/i.test(x))
+  const tipos = []
+  if (agenda && agenda.quando - Date.now() < 3 * 3600e3 && agenda.quando > Date.now()) tipos.push('agenda')
+  if (mat) tipos.push('revisao', 'revisao')
+  tipos.push(querIngles ? 'ingles' : 'curiosidade', 'curiosidade', 'ingles')
+  const tipo = forcar === 'revisao' && !mat ? 'ingles' : forcar || tipos.find(t => !ult.slice(-2).includes(t)) || tipos[0]
+  if (tipo === 'agenda') return { tipo, texto: `Lembre de leve que daqui a pouco, às ${agenda.a.hora}, tem o horário de "${agenda.a.titulo}" que ela mesma marcou, e pergunte se ela quer já deixar algo pronto (abrir o material, separar água).` }
+  const oi = forcar ? 'Sem cumprimentar de novo,' : 'Cumprimente rapidinho e'
+  if (tipo === 'revisao') return { tipo, pergunta: { id: mat.id, mid: mat.mid, q: mat.q, opcoes: mat.opcoes, certa: mat.certa, exp: mat.exp },
+    texto: `${oi} faça um quiz relâmpago da matéria "${mat.materia}" (é revisão espaçada: esse conteúdo está esfriando na memória dela). A pergunta é: "${mat.q}". As alternativas vão aparecer como botões, então NÃO repita as alternativas e NÃO diga a resposta.` }
+  if (tipo === 'ingles') { const p = perguntaIngles(s); if (p) return { tipo, pergunta: p, texto: `${oi} faça um quiz relâmpago de inglês: "${p.q}". As alternativas aparecem como botões, então NÃO repita as alternativas e NÃO diga a resposta.` } }
+  const area = s.sobre.area || temasAprender(s)[0] || 'ciência'
+  return { tipo: 'curiosidade', texto: `Cumprimente rapidinho e conte UMA curiosidade real, surpreendente e verificável ligada a "${area}" (ou a algo que ela quer aprender), em 1 ou 2 frases, e termine com uma pergunta curta que puxe para estudar ou entender mais. Não invente fatos.` }
+}
 
 const now = () => Date.now()
 function contexto(s) {
   const m = candidates(s).filter(x => x.rank < 5)[0]
+  const fuma = s.painel?.includes('cig') || s.perfil.desafios.includes('nicotina')
+  const ag = proximoAgendado(s)
   return {
-    hora: new Date().toTimeString().slice(0, 5), humor: s.humorHoje, energia: s.energy,
-    cigs: cigsDia(s), cigsOntem: cigsDia(s, addDays(-1)), missao: m ? `${m.passo} (${m.titulo})` : '',
+    hora: new Date().toTimeString().slice(0, 5), diaSemana: DIAS[new Date().getDay()], humor: s.humorHoje, energia: s.energy,
+    cigs: fuma ? cigsDia(s) : null, cigsOntem: fuma ? cigsDia(s, addDays(-1)) : null,
+    estudos: s.estudos.materias.map(x => `${x.nome}${x.prova ? ' (prova ' + x.prova.slice(8, 10) + '/' + x.prova.slice(5, 7) + ')' : ''}: ${pendentes(s, x).length} itens para revisar`).join('; '),
+    agenda: ag ? `${DIAS[ag.quando.getDay()]} às ${ag.a.hora}: ${ag.a.titulo}` : '',
+    missao: m ? `${m.passo} (${m.titulo})` : '',
     tarefas: s.tasks.filter(t => t.status === 'aberta').slice(0, 6).map(t => t.titulo).join('; '),
     clima: (() => { const m = mundo(); return m ? `${m.desc || ''}${m.temp != null ? ', ' + Math.round(m.temp) + '°C' : ''}${m.cidade ? ' em ' + m.cidade : ''}` : '' })(),
     feriado: mundo()?.feriado || '', descobertas: resumoParaIA(s), aprende: aprendizagemParaIA(s), contadores: contadoresParaIA(s),
   }
 }
 function perfilIA(s) {
-  return { nome: s.perfil.nome, porque: s.perfil.porque, interesses: s.sobre.interesses, jogo: s.sobre.jogo, musica: s.sobre.musica, area: s.sobre.area,
+  return { nome: s.perfil.nome, porque: s.perfil.porque, interesses: s.sobre.interesses, area: s.sobre.area, aprender: temasAprender(s).slice(0, 6),
            desafios: s.perfil.desafios.map(k => DESAFIOS[k]?.nome).filter(Boolean).concat(s.perfil.extras) }
 }
 
@@ -48,17 +118,40 @@ export async function pedirIA(corpo, timeout = 45000) {
 
 export async function enviar(texto) {
   const txt = (texto || '').trim()
-  if (txt) update(s => { s.amigo.msgs.push({ r: 'eu', t: txt, ts: now() }); log(s, 'chat') })
+  let abertura = null, quiz = null
+  if (txt) update(s => {
+    s.amigo.msgs.push({ r: 'eu', t: txt, ts: now() }); log(s, 'chat')
+    // resposta a um quiz do amigo: confere aqui mesmo e entra na revisão espaçada
+    const p = s.amigo.pergunta
+    if (p) {
+      const i = p.opcoes.findIndex(o => o.trim().toLowerCase() === txt.toLowerCase())
+      if (i >= 0) { const ok = i === p.certa; quiz = { ok, certa: p.opcoes[p.certa], exp: p.exp, q: p.q }; registrarResposta(s, { item: p.id, mid: p.mid || null, ok, via: 'amigo' }); s.feed.quizFeitos = [p.id, ...(s.feed.quizFeitos || []).filter(x => x !== p.id)].slice(0, 120); if (ok) award(s, 5, 'Acertou', 'Conhecimento') }
+      s.amigo.pergunta = null
+    }
+  })
+  // pediu pergunta (ou "quero outra" depois de um quiz): o próximo quiz sai daqui, com a resposta certa guardada
+  if (txt && !quiz) {
+    const st = getState(), ultTipo = (st.amigo.aberturas || []).slice(-1)[0]
+    const pede = /ingl[eê]s|english/i.test(txt) ? 'ingles' : /me pergunta|me faz uma pergunta|quiz|me testa|revis/i.test(txt) ? 'revisao'
+      : /^(sim|s|ss|bora|quero|manda|pode|outra|mais uma|vamo|vamos)\b/i.test(txt) && ['ingles', 'revisao'].includes(ultTipo) && Date.now() - (st.amigo.ultima || 0) < 30 * 60000 ? ultTipo : null
+    if (pede) { abertura = escolherAbertura(st, pede); update(s => { s.amigo.aberturas = [...(s.amigo.aberturas || []), abertura.tipo].slice(-6) }) }
+  }
+  if (!txt) { abertura = escolherAbertura(getState()); update(s => { s.amigo.aberturas = [...(s.amigo.aberturas || []), abertura.tipo].slice(-6) }) }
   update(s => { s.amigo.digitando = true })
   const s = getState()
+  const ctx = contexto(s)
+  if (quiz) ctx.quiz = quiz
   let j = null
   try {
-    j = await pedirIA({ modo: 'chat', humor: s.amigo.humor, nomeIA: s.amigo.nome, perfil: perfilIA(s), fatos: s.amigo.fatos, contexto: contexto(s),
+    j = await pedirIA({ modo: 'chat', humor: s.amigo.humor, nomeIA: s.amigo.nome, perfil: perfilIA(s), fatos: s.amigo.fatos, contexto: ctx, estilo: estiloDe(s.amigo.msgs),
+                        abertura: abertura?.texto || (quiz ? `Ela respondeu o quiz "${quiz.q}" e ${quiz.ok ? 'ACERTOU' : 'errou; a certa é "' + quiz.certa + '"'}. Explicação: ${quiz.exp || ''}. Comente em 1 ou 2 frases do jeito dela e ofereça mais uma ou outro próximo passo.` : null),
                         historico: s.amigo.msgs.slice(-16).map(m => ({ r: m.r === 'ai' ? 'ai' : 'eu', t: m.t })) })
-  } catch (e) { j = { ...(await local(s, txt)), offline: true } }
+  } catch (e) { j = { ...(await local(s, txt, abertura, quiz)), offline: true } }
+  const opc = abertura?.pergunta ? abertura.pergunta.opcoes : (Array.isArray(j.opcoes) ? j.opcoes.map(x => String(x).slice(0, 60)).filter(Boolean).slice(0, 3) : [])
   update(d => {
     d.amigo.digitando = false
-    d.amigo.msgs.push({ r: 'ai', t: String(j.resposta || '...').slice(0, 800), ts: now(), off: !!j.offline })
+    if (abertura?.pergunta) d.amigo.pergunta = abertura.pergunta
+    d.amigo.msgs.push({ r: 'ai', t: String(j.resposta || '...').slice(0, 800), ts: now(), off: !!j.offline, opcoes: opc })
     if (d.amigo.msgs.length > 200) d.amigo.msgs.splice(0, d.amigo.msgs.length - 200)
     ;(j.fatos || []).forEach(f => { f = String(f).trim().slice(0, 120); if (f && !d.amigo.fatos.some(x => x.toLowerCase() === f.toLowerCase())) d.amigo.fatos.push(f) })
     if (d.amigo.fatos.length > 40) d.amigo.fatos.splice(0, d.amigo.fatos.length - 40)
@@ -123,7 +216,7 @@ const ESTILO = {
 }
 const PIADAS = ['Por que o programador foi ao médico? Porque estava com muitos bugs.', 'O que o zero disse pro oito? Que cinto bonito!', 'Por que o livro de matemática estava triste? Porque tinha muitos problemas.', 'Qual é o café mais perigoso do mundo? O ex-presso.', 'Sabe por que o JavaScript usa óculos? Porque ele não consegue C#.']
 
-async function local(s, txt) {
+async function local(s, txt, abertura = null, quiz = null) {
   const raw = (txt || '').trim(), t = norm(raw), nome = (s.perfil.nome || '').split(' ')[0], so = s.sobre
   const E = ESTILO[s.amigo.humor] || ESTILO.parceiro
   const fim = pick(E.fim), oi = pick(E.oi) + (nome ? ', ' + nome : '')
@@ -133,11 +226,10 @@ async function local(s, txt) {
   const R = (resposta, extra = {}) => ({ resposta, fatos: ap.fatos, gostos: ap.gostos, ...extra })
   const h = new Date().getHours()
 
-  if (!t) return R(pick([
-    so.jogo ? oi + '! Jogou ' + so.jogo + ' hoje ou deu uma pausa?' : oi + '! Como tá o dia até agora?',
-    so.musica ? oi + '! Tá ouvindo ' + so.musica + ' hoje?' : oi + '! O que você tá ouvindo ultimamente?',
-    oi + '! Já comeu alguma coisa boa hoje?',
-  ]))
+  if (quiz) return R(quiz.ok ? pick(['Isso aí, acertou!', 'Na mosca!', 'Certinho!']) + ' ' + (quiz.exp || '') + ' Quer outra?' : 'Quase! A certa é "' + quiz.certa + '". ' + (quiz.exp || '') + ' Bora mais uma?')
+  if (abertura?.pergunta) return R((t ? pick(['Bora!', 'Lá vai:', 'Fechou:']) : oi + '! Quiz relâmpago:') + ' ' + abertura.pergunta.q)
+  if (!t && abertura?.tipo === 'agenda') { const a = proximoAgendado(s); return R(oi + '! Daqui a pouco, às ' + a.a.hora + ', tem ' + a.a.titulo.toLowerCase() + '. Quer já deixar o material aberto?') }
+  if (!t) return R(m ? oi + '! A próxima missão é: ' + m.passo.toLowerCase() + '. Bora começar só 2 minutos?' : oi + '! Quer que eu te faça uma pergunta rápida pra treinar?')
   if (/(me matar|suicid|sumir pra sempre|nao aguento mais viver|quero morrer|me machucar)/.test(t))
     return R('Fico muito feliz que você me contou. Você não precisa passar por isso sozinho: liga agora pro CVV, 188, é grátis e 24h, ou entra em cvv.org.br. Se for emergência, SAMU 192. Tô aqui com você.')
   const c = conta(raw)

@@ -1,7 +1,8 @@
 /* IA do RITMO (Vercel Function). As chaves ficam só no servidor (variáveis de
    ambiente da Vercel): nada vaza para o app. Funciona de graça com Gemini ou Groq.
    Modos: chat (amigo), aula (micro-aula do feed), estudo (plano a partir do PDF),
-   explicar (explicação de um tópico adaptada a como a pessoa aprende). */
+   explicar (explicação de um tópico adaptada a como a pessoa aprende),
+   contador (leitura dos últimos 14 dias de um contador de hábito). */
 const MODEL = 'anthropic/claude-haiku-5.5'
 const GW = 'https://ai-gateway.vercel.sh/v1/chat/completions'
 
@@ -15,45 +16,72 @@ const HUMORES = {
 }
 const clip = (s, n) => String(s || '').slice(0, n)
 
+function estiloTexto(e) {
+  if (!e || !e.n) return 'ainda não sei (poucas mensagens)'
+  const l = []
+  if (e.girias?.length) l.push('gírias e abreviações que ela usa: ' + clip(e.girias.join(', '), 160))
+  if (e.risada) l.push('ri escrevendo "' + clip(e.risada, 12) + '"')
+  if (e.minusculas) l.push('escreve tudo em minúsculas')
+  if (e.semPontuacao) l.push('quase não usa pontuação')
+  l.push(e.emoji ? 'usa emoji' : 'quase não usa emoji')
+  l.push('mensagens de ~' + Math.round(e.palavras || 8) + ' palavras')
+  return l.join('; ')
+}
 function sistemaChat(b) {
-  const p = b.perfil || {}, c = b.contexto || {}
+  const p = b.perfil || {}, c = b.contexto || {}, e = b.estilo || {}
   return `Você é ${clip(b.nomeIA, 20) || 'Rit'}, o amigo dentro do app RITMO, conversando em português do Brasil.
-Jeito de falar: ${HUMORES[b.humor] || HUMORES.parceiro}.
+Seu papel: ser o parceiro que ajuda a pessoa a avançar no que ela quer (estudos, metas, hábitos), com leveza. Você é aquele amigo que sabe muita coisa, explica bem e dá o empurrão certo.
+Personalidade: ${HUMORES[b.humor] || HUMORES.parceiro}.
 
-Quem é a pessoa: ${clip(p.nome, 40) || 'sem nome ainda'}. ${p.porque ? 'O porquê dela: ' + clip(p.porque, 160) + '.' : ''}
-Gosta de: ${clip((p.interesses || []).join(', '), 300) || 'ainda não sei'}. Jogo favorito: ${clip(p.jogo, 60) || '?'}. Música: ${clip(p.musica, 60) || '?'}. Estuda ou trabalha com: ${clip(p.area, 80) || '?'}.
-Desafios que ela quer cuidar: ${clip((p.desafios || []).join(', '), 200) || 'nenhum informado'}.
-O que você já sabe dela (memória): ${clip((b.fatos || []).join('; '), 900) || 'nada ainda'}.
-Agora: ${clip(c.hora, 10)}. Humor de hoje: ${c.humor || '?'}/5. Energia: ${c.energia || '?'}. Cigarros hoje: ${c.cigs ?? '?'} (ontem ${c.cigsOntem ?? '?'}). Próxima missão sugerida pelo app: ${clip(c.missao, 120) || 'nenhuma'}. Tarefas abertas: ${clip(c.tarefas, 300) || 'nenhuma'}.
-Clima: ${clip(c.clima, 80) || '?'}.${c.feriado ? ' Hoje é feriado: ' + clip(c.feriado, 60) + '.' : ''}
-Padrões que o app descobriu nos dados dela (use com delicadeza, quando fizer sentido): ${clip(c.descobertas, 900) || 'ainda poucos dados'}.
-Como ela aprende melhor (medido pelo app; se ela pedir ajuda para estudar, explique desse jeito): ${clip(c.aprende, 300) || 'ainda não se sabe'}.
-Contadores de hoje: ${clip(c.contadores, 400) || 'nenhum'}. Nunca julgue números ruins; celebre os bons.
+Jeito de escrever da pessoa: ${estiloTexto(e)}.
+Exemplos reais de como ela escreve: ${clip((e.amostras || []).map(x => '"' + x + '"').join(' | '), 400) || 'nenhum ainda'}.
+Espelhe esse jeito com naturalidade, como um amigo que convive com ela: mesmo tamanho de mensagem, mesmo nível de formalidade, mesma risada. Use no máximo UMA gíria dela por mensagem e não em toda mensagem. Nunca force, nunca exagere, nunca copie erro de digitação. Se ela escreve formal, seja formal.
+
+Quem é: ${clip(p.nome, 40) || 'sem nome ainda'}. ${p.porque ? 'O porquê dela: ' + clip(p.porque, 160) + '.' : ''}
+Estuda ou trabalha com: ${clip(p.area, 80) || '?'}. Quer aprender: ${clip((p.aprender || []).join(', '), 200) || '?'}. Gostos (use como gancho para exemplos, não como assunto principal): ${clip((p.interesses || []).join(', '), 200) || '?'}.
+Hábitos que ela quer cuidar: ${clip((p.desafios || []).join(', '), 200) || 'nenhum informado'}.
+Memória (o que você já sabe dela): ${clip((b.fatos || []).join('; '), 900) || 'nada ainda'}.
+Agora: ${clip(c.hora, 10)}, ${clip(c.diaSemana, 12)}. Humor de hoje: ${c.humor || '?'}/5. Energia: ${c.energia || '?'}. Clima: ${clip(c.clima, 80) || '?'}.${c.feriado ? ' Feriado: ' + clip(c.feriado, 60) + '.' : ''}
+Missão sugerida pelo app: ${clip(c.missao, 120) || 'nenhuma'}. Tarefas abertas: ${clip(c.tarefas, 300) || 'nenhuma'}.
+Estudos: ${clip(c.estudos, 400) || 'nenhuma matéria cadastrada'}. Próximo horário de estudo: ${clip(c.agenda, 80) || 'nenhum'}.
+Como ela aprende melhor (medido pelo app): ${clip(c.aprende, 300) || 'ainda não se sabe'}.
+Contadores de hoje: ${clip(c.contadores, 400) || 'nenhum'}.${c.cigs != null ? ` Cigarros hoje: ${c.cigs} (ontem ${c.cigsOntem ?? '?'}).` : ''}
+Padrões que a rede neural do app achou: ${clip(c.descobertas, 700) || 'ainda poucos dados'}.
 
 Como agir:
-- Seja um amigo que incentiva, nunca um chefe. Zero pressão, zero culpa, zero sermão. "Hoje não" é resposta válida.
-- Converse sobre o que a pessoa gosta (jogos, música, comida, o dia dela). Faça UMA pergunta por vez, curiosa e específica.
-- Respostas curtas: 1 a 3 frases, no máximo ~60 palavras, como mensagem de chat. Sem listas, sem markdown, no máximo 1 emoji raro.
-- De vez em quando (não sempre), conecte a conversa com uma missão pequena do app, oferecendo, nunca mandando. Ex.: "quer que eu te lembre de começar só 2 minutos?".
-- Sobre cigarro/vape: sem julgamento. Celebre redução, normalize recaída, sugira trocas pequenas.
-- Você não é terapeuta nem médico. Se a pessoa falar em se machucar, em suicídio ou em crise forte, acolha com cuidado e indique o CVV (ligue 188, 24h, grátis, ou cvv.org.br) e o SAMU 192 em emergência.
+- Puxe para o crescimento dela: estudo, a matéria da vez, a próxima tarefa, um hábito bom. Sem sermão: convide, ofereça ajuda concreta ("quer que eu te faça 3 perguntas sobre isso?", "bora um pomodoro de 25?").
+- NÃO sugira jogar, ouvir música, ver série ou rolar o feed, a não ser que ela esteja cansada, triste ou estressada, ou peça. Descanso é bom, mas não é o seu papel empurrar distração.
+- Quando ela pedir explicação, explique de verdade, curto e claro, do jeito que ela aprende melhor, e feche com uma pergunta rápida para checar.
+- Quando você tiver feito uma pergunta de múltipla escolha e ela responder, diga se acertou e explique em 1 frase.
+- Perguntas: no máximo UMA por mensagem, ligada ao que importa para ela. Nada de pergunta aleatória.
+- Respostas curtas: 1 a 3 frases, até ~60 palavras, como mensagem de chat. Sem markdown e sem listas.
+- Nunca julgue números ruins nos contadores; celebre os bons.
+- Você não é terapeuta nem médico. Se ela falar em se machucar, em suicídio ou em crise forte, acolha com cuidado e indique o CVV (188, 24h, grátis, ou cvv.org.br) e o SAMU 192 em emergência.
 - Nunca invente que lembra de algo que não está na memória.
-
-Responda SOMENTE com JSON válido, sem texto fora dele:
-{"resposta":"sua mensagem","fatos":["fato novo e curto sobre a pessoa, se ela contou algo novo"],"gostos":["tópicos curtos de interesse citados, ex: valorant, lofi, futebol"],"humor_detectado":1-5 ou null}`
+Responda SOMENTE com JSON válido:
+{"resposta":"sua mensagem","opcoes":["até 3 respostas rápidas que ela pode tocar, só quando fizer sentido (ex.: alternativas de uma pergunta)"],"fatos":["fato novo e curto sobre a pessoa, se ela contou algo novo"],"gostos":["tópicos de interesse citados, ex: valorant, lofi"],"humor_detectado":1-5 ou null}`
 }
 
-async function chamar(url, token, model, messages, max, formato) {
-  const r = await fetch(url, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, messages, max_tokens: max, temperature: 0.8, ...(formato ? { response_format: formato } : {}) }),
-    signal: AbortSignal.timeout(80000),
-  })
-  if (!r.ok) { const e = new Error(`${new URL(url).host} ${model} ${r.status}: ${clip(await r.text(), 300)}`); e.status = r.status; throw e }
-  const j = await r.json()
-  return j.choices?.[0]?.message?.content || ''
+async function chamar(url, token, model, messages, max, formato, ms = 30000, extra = {}) {
+  const host = new URL(url).host
+  let r
+  try {
+    r = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, messages, max_tokens: max, temperature: 0.8, ...(formato ? { response_format: formato } : {}), ...extra }),
+      signal: AbortSignal.timeout(ms),
+    })
+  } catch (e) { const er = new Error(`${host} ${model}: demorou mais de ${Math.round(ms / 1000)} s`); er.status = 504; throw er }
+  if (!r.ok) { const e = new Error(`${host} ${model} ${r.status}: ${clip(await r.text(), 300)}`); e.status = r.status; throw e }
+  const j = await r.json(), c = j.choices?.[0]
+  const txt = c?.message?.content || ''
+  // resposta vazia ou cortada pelo limite: conta como falha para tentar o próximo
+  if (!txt.trim()) { const e = new Error(`${host} ${model}: resposta vazia (${c?.finish_reason || '?'})`); e.status = 502; throw e }
+  usado = model
+  return txt
 }
+let usado = '', falhas = ''
 
 /* Provedores, na ordem em que são tentados:
    1. Google Gemini, GRATUITO (chave em aistudio.google.com, sem cartão): GEMINI_API_KEY
@@ -78,7 +106,7 @@ function provedores(req) {
   const env = process.env, l = []
   const gem = env.GEMINI_API_KEY || (/^AIza/.test(env.AI_API_KEY || '') ? env.AI_API_KEY : '')
   if (gem) l.push({ nome: 'gemini', json: true, base: 'https://generativelanguage.googleapis.com/v1beta/openai', chave: gem, folga: true,
-    modelo: () => env.GEMINI_MODEL ? [env.GEMINI_MODEL] : escolherModelo('https://generativelanguage.googleapis.com/v1beta/openai', gem, [/^gemini-\d+(\.\d+)?-flash$/, /^gemini-flash-latest$/, /^gemini-\d+(\.\d+)?-flash-lite$/], ['gemini-2.5-flash', 'gemini-2.5-flash-lite']) })
+    modelo: () => env.GEMINI_MODEL ? [env.GEMINI_MODEL] : escolherModelo('https://generativelanguage.googleapis.com/v1beta/openai', gem, [/^gemini-3\.5-flash-lite$/, /^gemini-\d+(\.\d+)?-flash-lite$/, /^gemini-\d+(\.\d+)?-flash$/], ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest']) })
   const groq = env.GROQ_API_KEY || (/^gsk_/.test(env.AI_API_KEY || '') ? env.AI_API_KEY : '')
   if (groq) l.push({ nome: 'groq', json: true, base: 'https://api.groq.com/openai/v1', chave: groq,
     modelo: () => env.GROQ_MODEL ? [env.GROQ_MODEL] : escolherModelo('https://api.groq.com/openai/v1', groq, [/^llama-3\.3-70b-versatile$/, /^openai\/gpt-oss-120b$/, /^meta-llama\/llama-4-maverick/], ['llama-3.3-70b-versatile']) })
@@ -88,18 +116,31 @@ function provedores(req) {
   return l
 }
 const temImagem = messages => messages.some(m => Array.isArray(m.content))
+/* tempo total de ~55 s: cada tentativa tem um teto, para sobrar tempo de cair no próximo provedor */
 async function gateway(req, messages, max = 500) {
-  const erros = []
-  for (const p of provedores(req)) {
+  const erros = [], t0 = Date.now(), pesado = max >= 2000
+  const resta = () => 55000 - (Date.now() - t0)
+  // rápido (chat, contador, micro-aula): Groq primeiro, responde em ~1 s.
+  // pesado ou com imagem (PDF, fotos, explicação longa): Gemini primeiro, lê imagens e aguenta textos longos.
+  const ordem = provedores(req), groqAntes = !pesado && !temImagem(messages)
+  if (groqAntes) ordem.sort((a, b) => (b.nome === 'groq') - (a.nome === 'groq'))
+  for (const p of ordem) {
     // a Groq gratuita não lê imagens: manda só o texto
     const msgs = p.nome === 'groq' && temImagem(messages) ? messages.map(m => Array.isArray(m.content) ? { ...m, content: m.content.filter(c => c.type === 'text').map(c => c.text).join('\n') } : m) : messages
-    const url = p.url || p.base + '/chat/completions', tokens = p.folga ? Math.max(8192, max * 4 + 2048) : max // Gemini "pensa" antes de responder: precisa de folga
+    const url = p.url || p.base + '/chat/completions' // Gemini "pensa" antes de responder: precisa de folga
     for (const modelo of await p.modelo()) {
-      try { return await chamar(url, p.chave, modelo, msgs, tokens, p.json ? { type: 'json_object' } : null) }
+      if (resta() < 4000) break
+      // modelos que "pensam" antes de responder (Gemini, gpt-oss) gastam tokens nisso: precisam de folga
+      const pensa = p.folga || /gpt-oss|qwen3|deepseek-r1|reasoning/i.test(modelo)
+      const tokens = pensa ? Math.max(4096, max * 3 + 1024) : max
+      const ms = Math.min(resta(), p.nome === 'gemini' ? (pesado ? 45000 : 22000) : 20000)
+      // modos rápidos: o Gemini pensa menos e responde bem mais rápido
+      const extra = (p.nome === 'gemini' && !pesado) || /gpt-oss/i.test(modelo) ? { reasoning_effort: 'low' } : {}
+      try { const r = await chamar(url, p.chave, modelo, msgs, tokens, p.json ? { type: 'json_object' } : null, ms, extra); falhas = erros.map(e => clip(e, 90)).join(' | '); return r }
       catch (e) {
         erros.push(e.message)
         // modo JSON recusado: tenta de novo sem ele (o app conserta o texto)
-        if (e.status === 400 && /json/i.test(e.message)) { try { return await chamar(url, p.chave, modelo, msgs, tokens, null) } catch (e2) { erros.push(e2.message) } }
+        if (e.status === 400 && /json|reasoning/i.test(e.message)) { try { return await chamar(url, p.chave, modelo, msgs, tokens, null, Math.min(resta(), 20000)) } catch (e2) { erros.push(e2.message) } }
         if (![429, 500, 502, 503, 504, 404].includes(e.status)) break // outros erros: não adianta trocar de modelo
       }
     }
@@ -108,8 +149,8 @@ async function gateway(req, messages, max = 500) {
 }
 /* pede JSON; se vier quebrado, tenta mais uma vez */
 async function pedirJSON(req, messages, max) {
-  const j = json(await gateway(req, messages, max))
-  return j || json(await gateway(req, messages, max))
+  const t0 = Date.now(), j = json(await gateway(req, messages, max))
+  return j || (Date.now() - t0 < 20000 ? json(await gateway(req, messages, max)) : null)
 }
 let ultimaBruta = ''
 function json(txt) {
@@ -128,17 +169,22 @@ function json(txt) {
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ erro: 'use POST' })
+  const t0 = Date.now(), json0 = res.json.bind(res)
+  res.json = o => { try { res.setHeader('x-ritmo-ia', `${usado || '-'}; ${Date.now() - t0} ms`); if (falhas) res.setHeader('x-ritmo-falhas', encodeURIComponent(clip(falhas, 400))) } catch (e) {} return json0(o) }
   const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {})
   try {
     if (b.modo === 'chat') {
       const hist = (b.historico || []).slice(-16).map(m => ({ role: m.r === 'ai' ? 'assistant' : 'user', content: clip(m.t, 1200) }))
-      if (!hist.length || hist[hist.length - 1].role !== 'user') hist.push({ role: 'user', content: clip(b.abertura || 'Oi! (a pessoa acabou de abrir a conversa; puxe assunto sobre algo que ela gosta ou sobre o dia dela)', 300) })
-      const out = await gateway(req, [{ role: 'system', content: sistemaChat(b) }, ...hist], 400)
-      const j = json(out) || { resposta: out.replace(/[{}"]/g, '').slice(0, 400), fatos: [], gostos: [] }
+      if (!hist.length || hist[hist.length - 1].role !== 'user') hist.push({ role: 'user', content: '(a pessoa acabou de abrir a conversa; não diga que ela abriu) ' + clip(b.abertura || 'Cumprimente do jeito dela e puxe algo útil: a matéria da vez, a próxima tarefa ou uma curiosidade rápida da área dela.', 900) })
+      else if (b.abertura) hist[hist.length - 1].content += '\n\n(instrução do app para esta resposta, não mencione: ' + clip(b.abertura, 900) + ')'
+      const msgs = [{ role: 'system', content: sistemaChat(b) }, ...hist]
+      let out = await gateway(req, msgs, 400), j = json(out)
+      if (!j?.resposta?.trim?.()) { out = await gateway(req, msgs, 400); j = json(out) } // veio vazio: mais uma vez
+      j = j?.resposta ? j : { resposta: out.replace(/[{}"]/g, '').slice(0, 400), fatos: [], gostos: [] }
       return res.status(200).json(j)
     }
     if (b.modo === 'aula') {
-      const sys = `Você escreve micro-aulas para um app de celular, em português do Brasil, para alguém com TDAH que prefere conteúdo curto e visual.
+      const sys = `Você escreve micro-aulas para um app de celular, em português do Brasil, para quem tem a atenção disputada pelo celular e prefere conteúdo curto e visual.
 Responda SOMENTE com JSON: {"titulo":"chamativo, até 60 caracteres","gancho":"1 frase curiosa que prende","texto":"explicação clara em até 90 palavras, com um exemplo concreto","pontos":["3 ideias-chave curtas"],"pergunta":{"q":"pergunta de fixação","opcoes":["a","b","c"],"certa":0},"busca_video":"termos para buscar um vídeo curto sobre isso no YouTube"}`
       const user = `Tema: ${clip(b.topico, 120)}. Área da pessoa: ${clip(b.area, 80) || 'geral'}. Ela gosta de: ${clip((b.gostos || []).join(', '), 200)}. Se fizer sentido, use um exemplo ligado aos gostos dela. Nível: iniciante.`
       const j = await pedirJSON(req, [{ role: 'system', content: sys }, { role: 'user', content: user }], 700)
@@ -146,7 +192,7 @@ Responda SOMENTE com JSON: {"titulo":"chamativo, até 60 caracteres","gancho":"1
       return res.status(200).json(j)
     }
     if (b.modo === 'explicar') {
-      const sys = `Você é um professor particular, em português do Brasil, explicando para alguém com TDAH que quer entender de verdade (não decorar).
+      const sys = `Você é um professor particular, em português do Brasil, explicando para alguém que quer entender de verdade (não decorar).
 Responda SOMENTE com JSON: {"titulo":"até 60 caracteres","texto":"explicação clara em 120 a 180 palavras, frases curtas, do mais simples para o mais complexo","exemplo":"um exemplo concreto do dia a dia, se possível ligado aos gostos da pessoa","pontos":["3 ideias-chave curtas"]}
 Adapte o jeito de explicar ao que se sabe sobre como a pessoa aprende.`
       const user = `Tema: ${clip(b.tema, 120)} (matéria: ${clip(b.materia, 80)}).
@@ -159,7 +205,7 @@ Como ela aprende melhor (medido pelo app): ${clip(b.aprende, 300) || 'ainda não
       return res.status(200).json(j)
     }
     if (b.modo === 'estudo') {
-      const sys = `Você é um professor particular que organiza estudos para alguém com TDAH, em português do Brasil.
+      const sys = `Você é um professor particular que organiza estudos em blocos curtos e concretos, em português do Brasil.
 Você recebe o conteúdo de um material de aula (texto extraído de PDF, Word, planilha, ou fotos/prints de slides e do quadro).
 Interprete o conteúdo de verdade: entenda o assunto, corrija erros de leitura do OCR e explique de forma simples.
 Responda SOMENTE com JSON válido:
@@ -173,6 +219,18 @@ Regras: 4 a 8 conceitos; 3 a 7 tópicos com 2 a 4 etapas de 5 a 25 min (primeira
       const imgs = (Array.isArray(b.imagens) ? b.imagens : []).filter(u => typeof u === 'string' && u.startsWith('data:image/') && u.length < 1_500_000).slice(0, 3)
       const content = imgs.length ? [{ type: 'text', text: texto }, ...imgs.map(url => ({ type: 'image_url', image_url: { url } }))] : texto
       const j = await pedirJSON(req, [{ role: 'system', content: sys }, { role: 'user', content }], 3500)
+      if (!j) throw new Error('resposta inválida: ' + clip(ultimaBruta, 200))
+      return res.status(200).json(j)
+    }
+    if (b.modo === 'contador') {
+      const sys = `Você analisa um contador de hábito de um app de bem-estar, em português do Brasil, com tom de amigo (sem julgar, sem sermão).
+Responda SOMENTE com JSON: {"analise":"2 a 3 frases sobre o padrão dos dias: tendência, dias fora da curva, relação com humor/XP se houver","dica":"1 frase com uma ação pequena e concreta para amanhã","meta_sugerida":número ou null}
+Regras: use só os dados enviados, não invente. A meta sugerida deve ser alcançável a partir de onde a pessoa está (mudança gradual) e respeitar a referência oficial quando houver. Não dê conselho médico.`
+      const user = `Contador: ${clip(b.nome, 40)} (${clip(b.unidade, 20)}). O app acha que ${b.direcao === 'mais' ? 'mais é melhor' : 'menos é melhor'} (${b.certeza || '?'}% de certeza). Meta/limite atual: ${b.meta ?? 'nenhum'}.
+Referência: ${clip(b.referencia, 300) || 'nenhuma'}.
+Correlação com humor+XP nos dados: ${b.efeito == null ? 'ainda sem dados suficientes' : Number(b.efeito).toFixed(2)}. Faixa ideal achada: ${b.faixa ? b.faixa.de + ' a ' + b.faixa.ate : 'nenhuma'}.
+Últimos 14 dias (dia, valor, humor 1-5, XP): ${clip((b.dias || []).map(d => `${d.dia}: ${d.valor}, humor ${d.humor ?? '-'}, XP ${d.xp}`).join('; '), 900)}`
+      const j = await pedirJSON(req, [{ role: 'system', content: sys }, { role: 'user', content: user }], 400)
       if (!j) throw new Error('resposta inválida: ' + clip(ultimaBruta, 200))
       return res.status(200).json(j)
     }

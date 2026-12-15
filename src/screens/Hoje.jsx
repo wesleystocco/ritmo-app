@@ -1,14 +1,9 @@
 import { ENERGY, CATS, update, log, toast, openSheet, award, setTab, level, levelName } from '../store.js'
 import Icon from '../icons.jsx'
-import { CigCard } from './Cigarros.jsx'
-import { ContadoresHoje } from './Contadores.jsx'
+import Painel from './Painel.jsx'
 import { useInstall } from '../components/Extras.jsx'
-import { cigsDia } from '../engine.js'
-import { useTocando } from './Sons.jsx'
-import { somNome } from '../sound.js'
 import { candidates, RAZAO, startMission, doneMission, adiar, hojeNao } from '../engine.js'
 import { missionLine } from '../copy.js'
-import { tick } from '../notify.js'
 
 const HUMOR = ['Péssimo', 'Mal', 'Ok', 'Bem', 'Ótimo']
 export function Face({ n, s = 34 }) {
@@ -33,29 +28,6 @@ function InstallBanner() {
       <span style={{ flex: 1, textAlign: 'left' }}><b>{pode ? 'Instalar o RITMO' : 'Coloque o RITMO na tela inicial'}</b><span className="small muted">{pode ? 'Um toque e vira app no celular' : 'Veja como, passo a passo'}</span></span>
       <Icon n="right" s={18} />
     </button>
-  )
-}
-function Atalhos({ s }) {
-  const toc = useTocando()
-  const nmsg = s.amigo.msgs.length
-  const T = [
-    ['amigo', 'Amigo', 'chat', 't-violet', nmsg ? 'Conversar' : 'Diga oi'],
-    ['feed', 'Feed', 'feed', 't-pink', `${Math.round(s.feed.seg / 60)} min hoje`],
-    ['estudos', 'Estudos', 'book', 't-blue', s.estudos.materias.length ? `${s.estudos.materias.length} matéria(s)` : 'Enviar PDF'],
-    ['contadores', 'Contadores', 'drop', 't-amber', s.contadores.length ? `${s.contadores.length + (s.cig.logs.length ? 1 : 0)} ativos` : `${cigsDia(s)} cigarros hoje`],
-    ['sons', 'Sons', 'headphones', 't-slate', toc ? 'tocando: ' + somNome(toc) : 'rádios e sons'],
-    ['rotinas', 'Rotinas', 'repeat', 't-green', `${s.rotinas.length} rotinas`],
-    ['jornada', 'Jornada', 'mountain', 't-red', levelName(level(s.xpTotal))],
-    ['lista', 'Lista', 'list', 't-teal', `${(s.desejos || []).filter(x => !x.feito).length} ideias`],
-  ]
-  return (
-    <div className="tiles mt">
-      {T.map(([k, n, ic, cor, sub]) => (
-        <button key={k} className={'tile ' + cor} onClick={() => setTab(k, ['amigo', 'feed', 'lista'].includes(k) ? null : 'hoje')}>
-          <span className="tile-ic"><Icon n={ic} s={22} /></span><b>{n}</b><span className="small">{sub}</span>
-        </button>
-      ))}
-    </div>
   )
 }
 
@@ -91,8 +63,7 @@ export default function Hoje({ s }) {
       <Humor s={s} />
     </>
   )
-  const cig = <>{(s.perfil.desafios.includes('nicotina') || s.cig.logs.length > 0) && <CigCard s={s} />}<ContadoresHoje s={s} /></>
-  if (!s.energy) return <>{head}<Energia s={s} />{cig}<Atalhos s={s} /><Demo /></>
+  if (!s.energy) return <>{head}<Energia s={s} /><Painel s={s} /></>
 
   const meta = ENERGY[s.energy].meta
   const c = candidates(s)
@@ -136,8 +107,7 @@ export default function Hoje({ s }) {
         </div>
       )}
 
-      {cig}
-      <Atalhos s={s} />
+      <Painel s={s} />
 
       {next.length > 0 && <>
         <div className="row between mt"><h3>Próximas</h3><button className="link" onClick={() => openSheet('todas')}>Ver tudo</button></div>
@@ -159,16 +129,6 @@ export default function Hoje({ s }) {
         <button className="btn soft" onClick={() => openSheet('tarefa', {})}><Icon n="plus" s={18} />Nova tarefa</button>
         <button className="btn soft" onClick={() => openSheet('revisao')}><Icon n="moon" s={18} />Fechar o dia</button>
       </div>
-      <Demo />
     </>
-  )
-}
-
-function Demo() {
-  return (
-    <div className="demo">Para testar:
-      <button onClick={() => tick(true)}>disparar um lembrete agora</button>·
-      <button onClick={() => { update(d => { d.day = '1999-01-01' }); toast('Novo dia. Começa limpo.') }}>simular novo dia</button>
-    </div>
   )
 }

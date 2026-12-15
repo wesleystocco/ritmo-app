@@ -1,3 +1,4 @@
+import { noIcone } from './icones.js'
 /* Ícones em traço (estilo linha), desenhados à mão em SVG. Nada de emoji. */
 const P = {
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
@@ -79,10 +80,13 @@ const P = {
   people: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5" /><circle cx="17" cy="9" r="2.5" /><path d="M17 14.5c2.3 0 4 1.3 4.5 4" /></>,
   palette: <><path d="M12 3a9 9 0 0 0 0 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5S13.3 15 14.5 15H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z" /><path d="M7.5 11h.01M10 7h.01M15 7.5h.01" /></>,
 }
+/* "lu:Nome" desenha um ícone da biblioteca Lucide (mesmo traço dos nossos) */
+const desenhar = no => no.map(([tag, at], i) => { const T = tag; return <T key={i} {...Object.fromEntries(Object.entries(at).map(([k, v]) => [k.replace(/-([a-z])/g, (_, c) => c.toUpperCase()), v]))} /> })
 export default function Icon({ n, s = 22, w = 1.8, className = '', style }) {
+  const lu = typeof n === 'string' && n.startsWith('lu:') ? noIcone(n) : null
   return (
     <svg className={'ic ' + className} style={style} width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {P[n] || P.more}
+      {lu ? desenhar(lu) : P[n] || P.more}
     </svg>
   )
 }
